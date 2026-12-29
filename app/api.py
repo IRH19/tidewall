@@ -8,6 +8,7 @@ import threading
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from typing import Annotated
 from uuid import uuid4
@@ -24,9 +25,11 @@ from psycopg.rows import class_row, dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool, PoolTimeout
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app import rules, telemetry
+from app import features, policy, telemetry
 from app.auth import Caller, require
+from app.history import Reader, short
 from app.models import (
     PAYMENTS_SCORED,
     Alert,
@@ -41,8 +44,15 @@ log = logging.getLogger("app.api")
 # A stream also checks for new alerts on this interval, in case a wake-up was lost.
 STREAM_RECHECK_SECONDS = 10
 STREAM_BATCH = 100
+# Per client. The load target is a burst of 500 payments per second.
+PAYMENTS_PER_SECOND = 1_000
+# The largest valid payment is well below 2 KB.
+MAX_BODY_BYTES = 16_384
+MAX_CONNECTIONS = 200
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 pool = ConnectionPool(open=False, min_size=2, max_size=10, timeout=2)
+reader = Reader()
 wakeups: set[asyncio.Event] = set()
 
 
@@ -90,6 +100,29 @@ app = FastAPI(
 )
 
 
+class BodyLimit:
+    """Stops reading a request that is too large, also when it does not say how large it is."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        size = 0
+
+        async def limited() -> Message:
+            nonlocal size
+            message = await receive()
+            size += len(message.get("body", b""))
+            if size > MAX_BODY_BYTES:
+                raise HTTPException(413, f"The request is larger than {MAX_BODY_BYTES} bytes.")
+            return message
+
+        await self.app(scope, limited, send)
+
+
+app.add_middleware(BodyLimit)
+
+
 def problem(status: int, detail: str | None, headers: dict | None = None) -> JSONResponse:
     body = Problem(title=HTTPStatus(status).phrase, status=status, detail=detail)
     return JSONResponse(
@@ -120,6 +153,10 @@ def keyed_hash(value: str) -> str:
     return hmac.new(os.environ["ACCOUNT_TOKEN_KEY"].encode(), value.encode(), "sha256").hexdigest()
 
 
+def milliseconds(time: datetime | None) -> int | None:
+    return None if time is None else (time - EPOCH) // timedelta(milliseconds=1)
+
+
 @app.get("/healthz", include_in_schema=False)
 def healthz() -> dict:
     with pool.connection() as conn:
@@ -127,9 +164,23 @@ def healthz() -> dict:
     return {"status": "ok"}
 
 
+INSERT_DECISION = """
+    INSERT INTO decisions (id, client_id, idempotency_key, request_hash,
+        sender_token, sender_last4, receiver_token, receiver_last4,
+        amount_minor, currency, initiated_at, features, feature_version, policy_version,
+        mule_band, mule_updated_at, degraded, score, action, reasons)
+    VALUES (%(id)s, %(client_id)s, %(idempotency_key)s, %(request_hash)s,
+        %(sender_token)s, %(sender_last4)s, %(receiver_token)s, %(receiver_last4)s,
+        %(amount_minor)s, %(currency)s, %(initiated_at)s, %(features)s, %(feature_version)s,
+        %(policy_version)s, %(mule_band)s, %(mule_updated_at)s, %(degraded)s, %(score)s,
+        %(action)s, %(reasons)s)
+    ON CONFLICT (client_id, idempotency_key) DO NOTHING
+"""
+
+
 @app.post(
     "/v1/payments/score",
-    responses={409: PROBLEM},
+    responses={409: PROBLEM, 413: PROBLEM, 429: PROBLEM},
 )
 def score_payment(
     payment: PaymentRequest,
@@ -141,48 +192,57 @@ def score_payment(
     request_hash = keyed_hash(payment.model_dump_json())
     decision_id, event_id = uuid4(), uuid4()
 
+    at = milliseconds(payment.initiated_at)
+    with telemetry.tracer.start_as_current_span("read history"):
+        history, requests = reader.read(short(sender), short(receiver), at, caller.client_id)
+    if requests > PAYMENTS_PER_SECOND:
+        raise HTTPException(429, "Too many requests. Try again in a second.", {"Retry-After": "1"})
+    values = features.compute(
+        features.Payment(
+            at=at,
+            sender=short(sender),
+            receiver=short(receiver),
+            amount_minor=payment.amount_minor,
+            currency=payment.currency,
+            sender_balance_minor=payment.sender_balance_minor,
+            sender_opened_at=milliseconds(payment.sender_opened_at),
+            receiver_opened_at=milliseconds(payment.receiver_opened_at),
+            session=payment.session.model_dump(),
+        ),
+        history,
+    )
+    degraded = history is None
+
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
-        known_payee = cur.execute(
-            "SELECT 1 FROM decisions WHERE sender_token = %s AND receiver_token = %s LIMIT 1",
-            (sender, receiver),
-        ).fetchone()
-        features = {
+        context = policy.load(cur, receiver)
+        score, action, reasons = policy.decide(context.policy, values, context.mule, degraded)
+        decision = {
+            "id": decision_id,
+            "client_id": caller.client_id,
+            "idempotency_key": idempotency_key,
+            "request_hash": request_hash,
+            "sender_token": sender,
+            "sender_last4": payment.sender_account[-4:],
+            "receiver_token": receiver,
+            "receiver_last4": payment.receiver_account[-4:],
             "amount_minor": payment.amount_minor,
             "currency": payment.currency,
-            "first_payment_to_payee": known_payee is None,
-            **payment.session.model_dump(),
+            "initiated_at": payment.initiated_at,
+            "features": Jsonb(values),
+            "feature_version": features.FEATURE_VERSION,
+            "policy_version": context.version,
+            "mule_band": context.mule,
+            "mule_updated_at": context.mule_updated_at,
+            "degraded": degraded,
+            "score": score,
+            "action": action,
+            "reasons": reasons,
         }
-        score, action, reasons = rules.score(features)
-        inserted = cur.execute(
-            """
-            INSERT INTO decisions (id, client_id, idempotency_key, request_hash,
-                sender_token, sender_last4, receiver_token, receiver_last4,
-                amount_minor, currency, features, rule_version, score, action, reasons)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            ON CONFLICT (client_id, idempotency_key) DO NOTHING
-            """,
-            (
-                decision_id,
-                caller.client_id,
-                idempotency_key,
-                request_hash,
-                sender,
-                payment.sender_account[-4:],
-                receiver,
-                payment.receiver_account[-4:],
-                payment.amount_minor,
-                payment.currency,
-                Jsonb(features),
-                rules.RULE_VERSION,
-                score,
-                action,
-                reasons,
-            ),
-        ).rowcount
+        inserted = cur.execute(INSERT_DECISION, decision).rowcount
         if not inserted:
             original = cur.execute(
                 """
-                SELECT id AS decision_id, action, reasons, request_hash
+                SELECT id AS decision_id, action, reasons, degraded, request_hash
                 FROM decisions WHERE client_id = %s AND idempotency_key = %s
                 """,
                 (caller.client_id, idempotency_key),
@@ -205,7 +265,7 @@ def score_payment(
                 telemetry.current_traceparent(),
             ),
         )
-    return Decision(decision_id=decision_id, action=action, reasons=reasons)
+    return Decision(decision_id=decision_id, action=action, reasons=reasons, degraded=degraded)
 
 
 @app.get("/v1/alerts", dependencies=[Depends(require("analyst"))])
@@ -216,7 +276,7 @@ def list_alerts(
     with pool.connection() as conn, conn.cursor(row_factory=class_row(Alert)) as cur:
         items = cur.execute(
             """
-            SELECT a.seq, a.id, a.decision_id, a.opened_at, d.action, d.reasons,
+            SELECT a.seq, a.id, a.decision_id, a.opened_at, d.action, d.reasons, d.degraded,
                    d.amount_minor, d.currency, d.sender_last4, d.receiver_last4
             FROM alerts a JOIN decisions d ON d.id = a.decision_id
             WHERE %(before)s::bigint IS NULL OR a.seq < %(before)s
@@ -233,7 +293,7 @@ def alerts_after(seq: int) -> list[tuple[Alert, str | None]]:
         rows = cur.execute(
             """
             SELECT a.seq, a.id, a.decision_id, a.opened_at, d.action, d.reasons, a.traceparent,
-                   d.amount_minor, d.currency, d.sender_last4, d.receiver_last4
+                   d.degraded, d.amount_minor, d.currency, d.sender_last4, d.receiver_last4
             FROM alerts a JOIN decisions d ON d.id = a.decision_id
             WHERE a.seq > %s ORDER BY a.seq LIMIT %s
             """,
@@ -291,4 +351,11 @@ if __name__ == "__main__":
 
     logging.basicConfig(level=logging.INFO)
     instrument()
-    uvicorn.run(app, host="0.0.0.0", port=8000, access_log=False, timeout_graceful_shutdown=3)  # noqa: S104
+    uvicorn.run(
+        app,
+        host="0.0.0.0",  # noqa: S104
+        port=8000,
+        access_log=False,
+        timeout_graceful_shutdown=3,
+        limit_concurrency=MAX_CONNECTIONS,
+    )

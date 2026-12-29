@@ -257,6 +257,90 @@
               }
             },
             "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "An error in the RFC 9457 format.",
+                  "properties": {
+                    "type": {
+                      "default": "about:blank",
+                      "title": "Type",
+                      "type": "string"
+                    },
+                    "title": {
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Detail"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "status"
+                  ],
+                  "title": "Problem",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "description": "An error in the RFC 9457 format.",
+                  "properties": {
+                    "type": {
+                      "default": "about:blank",
+                      "title": "Type",
+                      "type": "string"
+                    },
+                    "title": {
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Detail"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "status"
+                  ],
+                  "title": "Problem",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Too Many Requests"
           }
         }
       }
@@ -735,7 +819,8 @@
         "enum": [
           "ALLOW",
           "WARN",
-          "HOLD"
+          "HOLD",
+          "BLOCK"
         ],
         "title": "Action"
       },
@@ -770,6 +855,10 @@
             "type": "array",
             "title": "Reasons"
           },
+          "degraded": {
+            "type": "boolean",
+            "title": "Degraded"
+          },
           "amount_minor": {
             "type": "integer",
             "title": "Amount Minor"
@@ -795,6 +884,7 @@
           "opened_at",
           "action",
           "reasons",
+          "degraded",
           "amount_minor",
           "currency",
           "sender_last4",
@@ -847,13 +937,19 @@
             },
             "type": "array",
             "title": "Reasons"
+          },
+          "degraded": {
+            "type": "boolean",
+            "title": "Degraded",
+            "description": "Decided without the accounts' history, because it was unavailable"
           }
         },
         "type": "object",
         "required": [
           "decision_id",
           "action",
-          "reasons"
+          "reasons",
+          "degraded"
         ],
         "title": "Decision"
       },
@@ -884,6 +980,43 @@
             ],
             "title": "Currency"
           },
+          "initiated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Initiated At",
+            "description": "When the customer sent it. At most 30 days ago"
+          },
+          "sender_balance_minor": {
+            "type": "integer",
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Sender Balance Minor"
+          },
+          "sender_opened_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Opened At"
+          },
+          "receiver_opened_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiver Opened At",
+            "description": "Leave out when the bank does not know it"
+          },
           "session": {
             "$ref": "#/components/schemas/Session"
           }
@@ -895,6 +1028,8 @@
           "receiver_account",
           "amount_minor",
           "currency",
+          "initiated_at",
+          "sender_balance_minor",
           "session"
         ],
         "title": "PaymentRequest"
@@ -905,7 +1040,16 @@
           "FIRST_PAYMENT_TO_PAYEE",
           "LARGE_AMOUNT",
           "ACTIVE_CALL",
-          "REMOTE_ACCESS"
+          "REMOTE_ACCESS",
+          "MOST_OF_BALANCE",
+          "UNUSUAL_AMOUNT",
+          "NAME_MISMATCH",
+          "LIMIT_RAISED",
+          "PASTED_ACCOUNT",
+          "NEW_ACCOUNT",
+          "MONEY_MOVES_ON",
+          "RISKY_RECEIVER",
+          "CONFIRMED_MULE"
         ],
         "title": "Reason"
       },
@@ -918,13 +1062,42 @@
           "remote_access": {
             "type": "boolean",
             "title": "Remote Access"
+          },
+          "new_device": {
+            "type": "boolean",
+            "title": "New Device"
+          },
+          "pasted_account": {
+            "type": "boolean",
+            "title": "Pasted Account"
+          },
+          "limit_raised": {
+            "type": "boolean",
+            "title": "Limit Raised",
+            "description": "In the days before the payment"
+          },
+          "name_mismatch": {
+            "type": "boolean",
+            "title": "Name Mismatch",
+            "description": "The typed name is not the holder's"
+          },
+          "seconds_on_screen": {
+            "type": "integer",
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Seconds On Screen"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "active_call",
-          "remote_access"
+          "remote_access",
+          "new_device",
+          "pasted_account",
+          "limit_raised",
+          "name_mismatch",
+          "seconds_on_screen"
         ],
         "title": "Session",
         "description": "Signals from the customer's device. Simulated in this project."

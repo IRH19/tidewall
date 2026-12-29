@@ -174,7 +174,8 @@ td.amount {
   font-weight: 700;
 }
 
-.HOLD {
+.HOLD,
+.BLOCK {
   --risk: var(--high);
 }
 
@@ -226,6 +227,10 @@ td.amount {
 
 .HOLD .gate + .leg {
   border-top-style: dashed;
+}
+
+.BLOCK .gate + .leg {
+  border-top-color: transparent;
 }
 
 .WARN .leg:has(+ .gate) {

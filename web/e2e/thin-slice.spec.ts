@@ -30,7 +30,7 @@ test("a payment appears live for a signed-in analyst, as one trace", async ({ pa
   await expect(row).not.toHaveText(before!);
   await expect(row).toContainText("Held");
   await expect(row).toContainText("RM");
-  await expect(row).toContainText("First payment to this account");
+  await expect(row).toContainText("Remote access was on");
 
   // The spans arrive in batches, a few seconds after the row.
   await expect(async () => {
@@ -52,6 +52,7 @@ test("a payment appears live for a signed-in analyst, as one trace", async ({ pa
         "scoring-api: POST /v1/payments/score",
         "outbox-relay: publish payments.scored",
         "alert-worker: process payments.scored",
+        "history-worker: process payments.scored",
         "scoring-api: alert push",
       ]),
     );
