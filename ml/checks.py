@@ -83,7 +83,12 @@ def baselines(rows: pl.DataFrame, split: dict) -> tuple[pl.DataFrame, dict[str, 
     x, x_test = numbers(train, COLUMNS), numbers(test, COLUMNS)
     logistic = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1_000))
     trees = HistGradientBoostingClassifier(
-        max_iter=150, learning_rate=0.05, early_stopping=False, random_state=0
+        max_iter=150,
+        learning_rate=0.05,
+        # With so few scams, trees without this trust single payments and rank badly.
+        l2_regularization=10,
+        early_stopping=False,
+        random_state=0,
     )
     scores = {
         "Rules of the live policy": test["score"].to_numpy(),
