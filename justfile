@@ -87,8 +87,10 @@ scan-secrets:
 scan-code:
     docker run --rm {{ mount }} {{ semgrep }} semgrep scan --config p/default --config p/python --severity ERROR --error --metrics off
 
+# Exception, 2026-12-29: a crafted image can crash Pillow's ImageMath. Moderate, no fix yet. Only the
+# offline charts use Pillow, and they open no images. It ends by itself when a fix is out.
 scan-dependencies:
-    uv audit --locked
+    uv audit --locked --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
     npm audit --prefix web --audit-level high
 
 # Trivy walks every ignored folder even when told to skip it, so it gets the committed files only
