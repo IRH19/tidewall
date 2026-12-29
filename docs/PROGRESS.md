@@ -1,6 +1,6 @@
 # Progress
 
-Phase 2 of 10. Updated 2026-12-29.
+Phase 3 of 10. Updated 2026-12-29.
 
 ## Done
 
@@ -21,7 +21,14 @@ Phase 2 of 10. Updated 2026-12-29.
 - `just data` builds the data set and fails when a check finds a leak. See the [report](data/simulator-report.md).
 - `just amlworld` downloads HI-Small with your own Kaggle sign-in and reports the label balance per day and both splits. The tail is 59% laundering, not 100% as the publisher says. See the [data sheet](data/amlworld.md).
 
-## Next: Phase 3, features and decisions
+**Phase 3, features and decisions.** One feature module for training and live use (ADR 0009), a versioned decision policy (ADR 0010), and a tested answer to every failure that can happen so far.
+
+- 39 features. A test plays the same payments offline and through the live path, and the values are equal.
+- Rules, thresholds and the action table are data. Stored decisions can be repeated with the same result.
+- Warn and hold thresholds chosen from written cost assumptions. See the [policy report](data/policy-report.md).
+- Degraded mode without Valkey, rate, size and connection limits, dead letter topic with `just replay`, and event schemas in a registry with a compatibility test.
+
+## Next: Phase 4, the scam model
 
 Not started. Waits for approval.
 
@@ -29,8 +36,11 @@ Not started. Waits for approval.
 
 | What | Phase | Why |
 |---|---|---|
-| Event schema registry with a compatibility check in CI | 3 | There is one event with one version so far |
-| Dead letter topic and replay | 3 | Until then an unreadable event stops the alert worker |
+| Rules-only mode when the model fails or is slow | 4 | There is no model yet. Rules alone decide today |
+| Graph panel that explains a Neo4j outage and shows the age of the mule score | 6 | No such screen yet. Decisions already store the age, and scoring never uses Neo4j |
+| Approval, backtest and rollback screen for policies | 8 | Until then a policy needs a migration |
+| Alert when the history worker is behind | 9 | Until then old history is not noticed |
+| Time partitions and retention for large tables | 9 | The tables are small, and partitions change the idempotency key |
 | Tailwind and the component library | 6 | One screen does not need them |
 
 ## Commands still to come
@@ -43,7 +53,7 @@ Not started. Waits for approval.
 
 ## Measured numbers
 
-See the [simulated data report](data/simulator-report.md), [evidence/phase-0](evidence/phase-0), [evidence/phase-1](evidence/phase-1) and [evidence/phase-2](evidence/phase-2). Performance targets: not measured yet.
+See the [simulated data report](data/simulator-report.md), the [policy report](data/policy-report.md), [evidence/phase-0](evidence/phase-0), [evidence/phase-1](evidence/phase-1), [evidence/phase-2](evidence/phase-2) and [evidence/phase-3](evidence/phase-3). Performance targets: not measured yet.
 
 ## Open questions
 

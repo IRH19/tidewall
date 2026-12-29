@@ -2,7 +2,7 @@
 
 Written by `just data`. Do not edit by hand. What the data is for and how it is made: [data sheet](simulator.md).
 
-- Date and commit: 2026-12-29, `130700d`
+- Date and commit: 2026-12-29, `253b7b1`
 - Seed 1, 8,000 people, 180 days, Python 3.13.18, Polars 2.2.0
 - Checks: all passed
 
@@ -39,20 +39,20 @@ Held-out attacks happen only in the test period, so no model can learn them.
 
 ## Honest cases that look like attacks
 
-The last two columns show how often the four fixed rules of Phase 1 would warn about or hold these payments, or only hold them. Payments that do not start in the app get no score.
+The last two columns show how often the live policy would warn about or hold these payments, or only hold them. Payments that do not start in the app get no score.
 
 | Case | Payments | In the app | Warned or held | Held |
 | --- | ---: | ---: | ---: | ---: |
-| account_wakes_up | 1,029 | 869 | 11.5% | 0.0% |
-| daily_takings | 32,189 | 32,189 | 1.1% | 0.0% |
-| house_deposit | 368 | 368 | 89.4% | 0.3% |
-| night_emergency | 547 | 547 | 55.2% | 0.0% |
-| online_seller | 152,223 | 152,223 | 7.1% | 0.0% |
+| account_wakes_up | 1,029 | 869 | 6.8% | 3.0% |
+| daily_takings | 32,189 | 32,189 | 3.7% | 1.3% |
+| house_deposit | 368 | 368 | 82.6% | 63.6% |
+| night_emergency | 547 | 547 | 50.1% | 35.3% |
+| online_seller | 152,223 | 152,223 | 5.5% | 1.8% |
 | payroll | 38,856 | 0 | not scored | not scored |
-| remittance_home | 5,182 | 5,182 | 2.5% | 0.0% |
-| shared_rent | 6,597 | 6,597 | 1.9% | 0.0% |
+| remittance_home | 5,182 | 5,182 | 3.9% | 1.6% |
+| shared_rent | 6,597 | 6,597 | 7.6% | 2.2% |
 | study_money_from_abroad | 5,690 | 0 | not scored | not scored |
-| trip_fund | 7,051 | 7,051 | 6.9% | 0.0% |
+| trip_fund | 7,051 | 7,051 | 11.8% | 3.8% |
 
 ## Distributions
 
@@ -65,9 +65,9 @@ App transfers by story. Amounts are in ringgit or Singapore dollars.
 | Kind | Story | Transfers | Amount, 5% | Median | 95% | Median share of balance | On a call | First payment to payee |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | normal | account_wakes_up | 869 | 23 | 500 | 4,900 | 0.399 | 0.062 | 1.000 |
-| normal | crypto_or_gift_card | 13,410 | 20 | 180 | 1,200 | 0.067 | 0.071 | 0.926 |
+| normal | crypto_or_gift_card | 13,410 | 20 | 180 | 1,200 | 0.067 | 0.071 | 0.927 |
 | normal | daily_takings | 32,189 | 18 | 316 | 4,830 | 0.649 | 0.029 | 0.017 |
-| normal | family_and_friends | 205,718 | 10 | 63 | 356 | 0.028 | 0.037 | 0.392 |
+| normal | family_and_friends | 205,718 | 10 | 63 | 356 | 0.028 | 0.037 | 0.394 |
 | normal | festive_gifts | 17,100 | 10 | 40 | 106 | 0.016 | 0.031 | 0.274 |
 | normal | house_deposit | 368 | 3,100 | 13,000 | 46,000 | 0.858 | 0.351 | 0.973 |
 | normal | night_emergency | 547 | 10 | 800 | 12,500 | 0.536 | 0.644 | 0.726 |
@@ -102,26 +102,45 @@ How well one column alone separates scams from honest transfers, as ROC AUC. 0.5
 | Column | AUC | Should mean something |
 | --- | ---: | --- |
 | `amount_minor` | 0.772 | yes |
-| `amount_against_usual` | 0.768 | yes |
 | `share_of_balance` | 0.752 | yes |
+| `amount_vs_usual` | 0.740 | yes |
 | `pasted_account` | 0.650 | yes |
+| `receiver_new_payers_24h` | 0.644 | yes |
 | `seconds_on_screen` | 0.626 | yes |
-| `receiver_is_person` | 0.609 | yes |
-| `round_amount` | 0.604 | yes |
-| `receiver_payments_24h` | 0.597 | yes |
+| `received_count_7d` | 0.613 | yes |
+| `sent_sum_7d` | 0.609 | yes |
+| `receiver_round_share` | 0.608 | yes |
+| `receiver_senders_24h` | 0.601 | yes |
+| `payee_age_days` | 0.597 | yes |
+| `received_count_24h` | 0.595 | yes |
+| `receiver_passed_on_7d` | 0.583 | yes |
+| `sent_count_7d` | 0.580 | yes |
 | `active_call` | 0.578 | yes |
+| `sent_sum_24h` | 0.577 | yes |
 | `receiver_age_days` | 0.574 | yes |
 | `hour` | 0.567 | yes |
+| `sent_count_24h` | 0.562 | yes |
+| `received_sum_7d` | 0.555 | yes |
 | `limit_raised` | 0.552 | yes |
+| `receiver_hold_minutes` | 0.545 | yes |
+| `received_sum_24h` | 0.531 | yes |
+| `receiver_idle_days` | 0.527 | yes |
 | `name_mismatch` | 0.527 | yes |
 | `remote_access` | 0.525 | yes |
-| `is_sgd` | 0.519 | yes |
-| `first_payment` | 0.513 | yes |
+| `hours_from_usual` | 0.520 | yes |
+| `sent_sum_1h` | 0.515 | yes |
+| `sent_count_5m` | 0.513 | yes |
+| `sent_sum_5m` | 0.513 | yes |
+| `first_payment_to_payee` | 0.512 | yes |
+| `sent_count_1h` | 0.512 | yes |
+| `received_count_1h` | 0.510 | yes |
 | `receiver_digits` | 0.509 | no |
 | `sender_digits` | 0.509 | no |
 | `sender_age_days` | 0.509 | yes |
-| `sender_balance_minor` | 0.508 | yes |
-| `order_in_day` | 0.504 | no |
+| `received_sum_1h` | 0.508 | yes |
+| `received_sum_5m` | 0.503 | yes |
+| `received_count_5m` | 0.503 | yes |
+| `order_in_day` | 0.502 | no |
 | `new_device` | 0.501 | yes |
 
 ## Simple baselines
@@ -130,10 +149,10 @@ Trained on the training period and scored on 105,205 transfers of the test perio
 
 | Baseline | Average precision | Recall, known scams | Recall, held-out scams |
 | --- | ---: | ---: | ---: |
-| Fixed rules from Phase 1 | 0.021 | 9.2% | 1.4% |
-| Logistic regression, late labels | 0.254 | 41.3% | 25.2% |
-| Boosted trees, late labels | 0.209 | 36.2% | 23.8% |
-| Boosted trees, perfect labels | 0.277 | 48.6% | 34.0% |
+| Rules of the live policy | 0.109 | 33.0% | 23.1% |
+| Logistic regression, late labels | 0.466 | 55.0% | 50.3% |
+| Boosted trees, late labels | 0.391 | 50.9% | 44.2% |
+| Boosted trees, perfect labels | 0.591 | 73.4% | 61.2% |
 
 These exist to test the data. They are not the product's model, which comes in Phase 4.
 
