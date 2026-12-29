@@ -35,6 +35,11 @@ class Reason(StrEnum):
     PASTED_ACCOUNT = "PASTED_ACCOUNT"
     NEW_ACCOUNT = "NEW_ACCOUNT"
     MONEY_MOVES_ON = "MONEY_MOVES_ON"
+    NEW_DEVICE = "NEW_DEVICE"
+    LONG_ON_SCREEN = "LONG_ON_SCREEN"
+    UNUSUAL_HOUR = "UNUSUAL_HOUR"
+    MANY_PAYMENTS = "MANY_PAYMENTS"
+    COMBINED_SIGNS = "COMBINED_SIGNS"
     RISKY_RECEIVER = "RISKY_RECEIVER"
     CONFIRMED_MULE = "CONFIRMED_MULE"
 
@@ -88,7 +93,8 @@ class Decision(BaseModel):
     action: Action
     reasons: list[Reason]
     degraded: Annotated[
-        bool, Field(description="Decided without the accounts' history, because it was unavailable")
+        bool,
+        Field(description="Decided by the rules only: history or model was unavailable"),
     ]
 
 

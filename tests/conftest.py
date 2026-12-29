@@ -3,6 +3,7 @@
 import os
 import re
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -28,6 +29,34 @@ def image(name: str) -> str:
 
 def alembic(*args: str) -> None:
     getattr(command, args[0])(Config(ROOT / "alembic.ini"), *args[1:])
+
+
+@pytest.fixture(scope="session")
+def world():
+    from app.sim.world import World
+
+    return World(seed=3, people=1_200, days=120)
+
+
+@pytest.fixture(scope="session")
+def tables(world):
+    from ml.dataset import build
+
+    return build(world)
+
+
+@pytest.fixture(scope="session")
+def split(world):
+    from ml.dataset import splits
+
+    return {name: datetime.fromtimestamp(at, UTC) for name, at in splits(world).items()}
+
+
+@pytest.fixture(scope="session")
+def rows(tables):
+    from ml import checks
+
+    return checks.app_payments(tables)
 
 
 @pytest.fixture(scope="session")
@@ -127,6 +156,7 @@ def client(db, token, store):
     api.reader = api.Reader()
     # The real time limit of 50 ms would only make a busy test machine fail.
     api.reader.client = store
+    api.scorer = api.Scorer(timeout=5)
     with TestClient(api.app) as test_client:
         yield test_client
 

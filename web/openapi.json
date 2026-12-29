@@ -941,7 +941,7 @@
           "degraded": {
             "type": "boolean",
             "title": "Degraded",
-            "description": "Decided without the accounts' history, because it was unavailable"
+            "description": "Decided by the rules only: history or model was unavailable"
           }
         },
         "type": "object",
@@ -1048,6 +1048,11 @@
           "PASTED_ACCOUNT",
           "NEW_ACCOUNT",
           "MONEY_MOVES_ON",
+          "NEW_DEVICE",
+          "LONG_ON_SCREEN",
+          "UNUSUAL_HOUR",
+          "MANY_PAYMENTS",
+          "COMBINED_SIGNS",
           "RISKY_RECEIVER",
           "CONFIRMED_MULE"
         ],

@@ -1,6 +1,8 @@
 """Looks for answers that leak into the simulated data, and measures simple baselines on it."""
 
+import json
 import math
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +14,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from app.features import NAMES
+from ml import policy
 from ml.features import app_transfers, offline
 
 # These carry no meaning, so they must not predict anything.
@@ -45,6 +48,13 @@ def app_payments(tables: dict[str, pl.DataFrame]) -> pl.DataFrame:
         .join(tables["truth/payments"], on="payment_id", how="left")
         .join(tables["visible/reports"], on="payment_id", how="left")
     )
+
+
+def scored(folder: Path) -> tuple[pl.DataFrame, dict, dict]:
+    """App payments with features, answers and the rules' decisions, the manifest and the split."""
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    split = {name: datetime.fromisoformat(at) for name, at in manifest["split"].items()}
+    return policy.with_decisions(app_payments(load(folder))), manifest, split
 
 
 def numbers(rows: pl.DataFrame, columns: list[str]) -> np.ndarray:
@@ -83,7 +93,12 @@ def baselines(rows: pl.DataFrame, split: dict) -> tuple[pl.DataFrame, dict[str, 
     x, x_test = numbers(train, COLUMNS), numbers(test, COLUMNS)
     logistic = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1_000))
     trees = HistGradientBoostingClassifier(
-        max_iter=150, learning_rate=0.05, early_stopping=False, random_state=0
+        max_iter=150,
+        learning_rate=0.05,
+        # With so few scams, trees without this trust single payments and rank badly.
+        l2_regularization=10,
+        early_stopping=False,
+        random_state=0,
     )
     scores = {
         "Rules of the live policy": test["score"].to_numpy(),

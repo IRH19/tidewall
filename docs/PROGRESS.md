@@ -1,6 +1,6 @@
 # Progress
 
-Phase 3 of 10. Updated 2026-12-29.
+Phase 4 of 10. Updated 2026-12-29.
 
 ## Done
 
@@ -28,7 +28,14 @@ Phase 3 of 10. Updated 2026-12-29.
 - Warn and hold thresholds chosen from written cost assumptions. See the [policy report](data/policy-report.md).
 - Degraded mode without Valkey, rate, size and connection limits, dead letter topic with `just replay`, and event schemas in a registry with a compatibility test.
 
-## Next: Phase 4, the scam model
+**Phase 4, scam model.** A calibrated XGBoost model decides, and the rules take over when it fails (ADR 0011).
+
+- With alerts on 0.5% of transfers it finds 76.4% of scams, and the rules find 29.0%. See the [evaluation report](models/scam-report.md) and the [model card](models/scam.md).
+- `just train` compares 16 settings of two libraries with rules and logistic regression, using only reports that had arrived. MLflow keeps the record.
+- Policy version 2 names the model by version and hash. Decisions store the probability and can be repeated.
+- The tree baselines of Phase 3 were too weak and are corrected in the [data report](data/simulator-report.md).
+
+## Next: Phase 5, mule detection
 
 Not started. Waits for approval.
 
@@ -36,7 +43,8 @@ Not started. Waits for approval.
 
 | What | Phase | Why |
 |---|---|---|
-| Rules-only mode when the model fails or is slow | 4 | There is no model yet. Rules alone decide today |
+| Shadow mode, approval by a second person, drift alerts | 8 | Until then a model needs a policy and a migration |
+| Ablation without graph features | 5 | There are no graph features yet |
 | Graph panel that explains a Neo4j outage and shows the age of the mule score | 6 | No such screen yet. Decisions already store the age, and scoring never uses Neo4j |
 | Approval, backtest and rollback screen for policies | 8 | Until then a policy needs a migration |
 | Alert when the history worker is behind | 9 | Until then old history is not noticed |
@@ -47,15 +55,15 @@ Not started. Waits for approval.
 
 | Command | Phase |
 |---|---|
-| `just train`, `just evaluate` | 4 |
 | `just demo` | 7 |
 | `just load` | 9 |
 
 ## Measured numbers
 
-See the [simulated data report](data/simulator-report.md), the [policy report](data/policy-report.md), [evidence/phase-0](evidence/phase-0), [evidence/phase-1](evidence/phase-1), [evidence/phase-2](evidence/phase-2) and [evidence/phase-3](evidence/phase-3). Performance targets: not measured yet.
+See the [simulated data report](data/simulator-report.md), the [policy report](data/policy-report.md), [evidence/phase-0](evidence/phase-0), [evidence/phase-1](evidence/phase-1), [evidence/phase-2](evidence/phase-2), [evidence/phase-3](evidence/phase-3) and [evidence/phase-4](evidence/phase-4). Performance targets: not measured yet.
 
 ## Open questions
 
+- Is the simulated data hard enough? Trees with perfect labels reach 0.799, just under the limit of 0.8.
 - Is 1 GB enough for Redpanda under load? Phase 9 decides.
 - Should third-party images be scanned in CI? They carry findings we cannot fix ourselves. Decide before Phase 9.

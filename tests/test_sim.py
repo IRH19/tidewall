@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 from itertools import islice
 
 import polars as pl
-import pytest
 
 from app.models import PaymentRequest
 from app.sim.attacks import HELD_OUT_PATTERNS, HELD_OUT_SCAMS, PATTERNS, SCAMS
@@ -15,29 +14,8 @@ from app.sim.normal import HARD_NEGATIVES
 from app.sim.world import DAY, FESTIVALS, World
 from app.simulator import live, request
 from ml import checks, report
-from ml.dataset import build, splits
 
 NORMAL = Truth("normal", "test")
-
-
-@pytest.fixture(scope="module")
-def world():
-    return World(seed=3, people=1_200, days=120)
-
-
-@pytest.fixture(scope="module")
-def tables(world):
-    return build(world)
-
-
-@pytest.fixture(scope="module")
-def split(world):
-    return {name: datetime.fromtimestamp(at, UTC) for name, at in splits(world).items()}
-
-
-@pytest.fixture(scope="module")
-def rows(tables):
-    return checks.app_payments(tables)
 
 
 MANIFEST = {"held_out": {"scams": list(HELD_OUT_SCAMS), "mule_patterns": list(HELD_OUT_PATTERNS)}}

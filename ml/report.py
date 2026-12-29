@@ -41,11 +41,25 @@ def percent(value: float) -> str:
     return "none" if np.isnan(value) else f"{value:.1%}"
 
 
-def chart(name: str, title: str, x_label: str, y_label: str, lines: dict, out: Path, **axis):
-    """All lines share one scale."""
+def chart(
+    name: str,
+    title: str,
+    x_label: str,
+    y_label: str,
+    lines: dict,
+    out: Path,
+    reference: tuple | None = None,
+    marker: str | None = None,
+    **axis,
+):
+    """All lines share one scale. `reference` is a thin line for comparison."""
     figure, plot = plt.subplots(figsize=(7.2, 3.4), layout="constrained")
     for (label, (x, y)), color in zip(lines.items(), (BLUE, ORANGE), strict=False):
-        plot.plot(x, y, color=color, linewidth=2, label=label, solid_capstyle="round")
+        plot.plot(
+            x, y, color=color, linewidth=2, label=label, solid_capstyle="round", marker=marker
+        )
+    if reference:
+        plot.plot(*reference, color=SOFT, linewidth=1, linestyle="dashed", zorder=1)
     if len(lines) > 1:
         figure.legend(frameon=False, labelcolor=INK, loc="outside upper right", ncols=2)
     plot.set_title(title, loc="left", color=INK, fontsize=11)
@@ -386,7 +400,8 @@ def describe(folder: Path, out: Path) -> tuple[dict[str, str], list[str]]:
             ["Baseline", "Average precision", "Recall, known scams", "Recall, held-out scams"],
             results,
         ),
-        "These exist to test the data. They are not the product's model, which comes in Phase 4.",
+        "These exist to test the data. The product's model has its own"
+        " [report](../models/scam-report.md).",
         "",
         f"Mule accounts: boosted trees on seven simple totals per account reach an average"
         f" precision of {mule['average_precision']:.3f} over {mule['accounts']:,} accounts of the"

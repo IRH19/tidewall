@@ -17,13 +17,16 @@ POLICY = Policy.model_validate_json(
 )
 COSTS = tomllib.loads(Path("config/costs.toml").read_text(encoding="utf-8"))
 STEP = 5
+POINTS = range(STEP, 101, STEP)
+# Round numbers that a person can read in the policy.
+PROBABILITIES = (0.005, 0.01, 0.015, 0.02, 0.03, 0.05, 0.07, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.7)
 
 
 class Cost(NamedTuple):
     """In ringgit, plus the shares of payments and scams that are interrupted."""
 
-    warn_from: int
-    hold_from: int
+    warn_from: float
+    hold_from: float
     lost: float
     friction: float
     analysts: float
@@ -49,16 +52,19 @@ def with_decisions(rows: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def cost(rows: pl.DataFrame, scam: np.ndarray, warn_from: int, hold_from: int) -> Cost:
+def cost(
+    rows: pl.DataFrame, scam: np.ndarray, warn_from: float, hold_from: float, score="score"
+) -> Cost:
+    """`score` names the column that the thresholds apply to."""
     # shortcut: thresholds only. The one hard rule changes too few payments to move them.
     ringgit = rows.select(
         pl.col("amount_minor")
         / 100
         * pl.when(pl.col("currency") == "SGD").then(COSTS["sgd_to_myr"]).otherwise(1)
     ).to_numpy()[:, 0]
-    score = rows["score"].to_numpy()
-    held = score >= hold_from
-    warned = (score >= warn_from) & ~held
+    values = rows[score].to_numpy()
+    held = values >= hold_from
+    warned = (values >= warn_from) & ~held
     stopped = held * COSTS["hold_stops"] + warned * COSTS["warning_stops"]
     hours = held.sum() * COSTS["minutes_per_hold"] / 60
     return Cost(
@@ -75,9 +81,9 @@ def cost(rows: pl.DataFrame, scam: np.ndarray, warn_from: int, hold_from: int) -
     )
 
 
-def cheapest(rows: pl.DataFrame, scam: np.ndarray) -> Cost:
-    pairs = ((w, h) for w in range(STEP, 101, STEP) for h in range(w, 101, STEP))
-    return min((cost(rows, scam, w, h) for w, h in pairs), key=lambda c: c.total)
+def cheapest(rows: pl.DataFrame, scam: np.ndarray, score="score", steps=POINTS) -> Cost:
+    pairs = ((w, h) for w in steps for h in steps if w <= h)
+    return min((cost(rows, scam, w, h, score) for w, h in pairs), key=lambda c: c.total)
 
 
 def rule_strength(rows: pl.DataFrame, scam: np.ndarray) -> list[tuple]:

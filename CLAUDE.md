@@ -4,7 +4,7 @@ Real-time scam and mule account detector on synthetic data. Read [docs/PROGRESS.
 
 ## Commands
 
-`just setup`, `just up [core|full|obs]`, `just down`, `just reset`, `just seed`, `just live`, `just data`, `just amlworld`, `just replay`, `just stats`, `just test`, `just lint`, `just scan`
+`just setup`, `just up [core|full|obs]`, `just down`, `just reset`, `just seed`, `just live`, `just data`, `just train`, `just evaluate`, `just amlworld`, `just replay`, `just stats`, `just test`, `just lint`, `just scan`
 
 ## Conventions
 
@@ -18,6 +18,7 @@ Real-time scam and mule account detector on synthetic data. Read [docs/PROGRESS.
 - Models and features read only `visible/` data. `truth/` is for evaluation.
 - Features are defined only in `app/features.py`. When one changes its meaning, raise `FEATURE_VERSION`.
 - A policy in `migrations/policies/` never changes. Add the next version with a migration.
+- A model in `app/scam_models/` never changes. Add the next number, and a policy that names it.
 - A changed event needs the next file in `app/event_schemas/`.
 - Money is an integer in minor units plus a currency code. Store UTC.
 - Small Conventional Commits. `main` always runs.

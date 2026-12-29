@@ -35,6 +35,7 @@ Scammers who can send payments, mule account holders, a dishonest or careless em
 | T5 | Tampering | A dependency or image is replaced | Lockfile, digests, scans in CI | 0 | In place |
 | T6 | Tampering | A rule field runs code | Rules are data with three operators, and a policy with anything else is refused. The service role cannot write policies | 3 | In place |
 | T7 | Tampering | Someone who can write to Valkey changes the history behind a decision | Password, local port only. The decision keeps the values it used, and PostgreSQL can rebuild the history | 3 | Partly |
+| T8 | Tampering | The model file is swapped or damaged | The policy names its SHA-256. Another file is never used, and the rules decide | 4 | In place |
 | R1 | Repudiation | An analyst denies restricting an account | Actor, reason and time in the audit log | 8 | Planned |
 | I1 | Information | Account numbers leak through logs, traces or Kafka keys | Account numbers stored as keyed hashes plus the last 4 digits. A test searches logs, traces and events for them | 1, 3 | In place |
 | I2 | Information | A customer learns the detection logic from a warning | Fixed warning texts, no scores or thresholds in customer responses | 7 | Planned |
@@ -42,7 +43,7 @@ Scammers who can send payments, mule account holders, a dishonest or careless em
 | I4 | Information | Keycloak's database user reads payment data | Own role and database, no connect right on `app` | 0 | In place |
 | I5 | Information | Passwords reach git | Random local `.env`, ignored by git, Gitleaks in CI | 0 | In place |
 | D1 | Denial | A flood of requests stops scoring | 1,000 payments per second per client, 16 KB per request, 200 connections | 3 | In place |
-| D2 | Denial | One dependency fails and stops payments | Degraded modes, each with a test. The model is added in Phase 4 | 3, 4 | Partly |
+| D2 | Denial | One dependency fails and stops payments | Degraded modes, each with a test, also for a missing, broken or slow model | 3, 4 | In place |
 | D3 | Denial | One container uses all the memory | Memory limit on every container, checked by a test | 0 | In place |
 | E1 | Elevation | An analyst calls a manager's route directly | Role check on every API route, with a test that finds unprotected routes | 1 | In place |
 | E2 | Elevation | Someone approves their own change | Maker-checker enforced on the server and in the database | 8 | Planned |

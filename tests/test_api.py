@@ -198,6 +198,36 @@ def test_a_repeat_gets_the_first_answer_even_if_valkey_fails_in_between(send, mo
     assert first["degraded"] is False
 
 
+def test_the_model_decides_and_its_version_is_kept(send, db):
+    body = send(QUIET).json()
+    assert (body["action"], body["degraded"]) == ("ALLOW", False)
+    version, probability = db.execute(
+        "SELECT model_version, scam_probability FROM decisions"
+    ).fetchone()
+    assert version == 1
+    assert 0 < probability < 0.01
+
+
+@pytest.mark.parametrize("problem", ["no file", "too slow"])
+def test_without_the_model_the_rules_decide_and_it_is_marked(
+    send, db, monkeypatch, tmp_path, problem
+):
+    from app import api
+
+    if problem == "no file":
+        monkeypatch.setattr(api, "scorer", api.Scorer(tmp_path))
+    else:
+        monkeypatch.setattr(api.scorer, "timeout", 0.01)
+        monkeypatch.setattr(api.scorer.models[1], "score", lambda *_: time.sleep(0.2))
+    # 70 points warn. For a large payment without the model, that is enough to hold it.
+    call = {**QUIET["session"], "active_call": True, "name_mismatch": True}
+    large = {**QUIET, "amount_minor": 600_000, "session": call}
+    body = send(large).json()
+    assert (body["action"], body["degraded"]) == ("HOLD", True)
+    row = db.execute("SELECT score, model_version, scam_probability FROM decisions").fetchone()
+    assert row == (70, None, None)
+
+
 def test_mule_risk_is_used_and_kept_with_its_age(send, db):
     from app.api import keyed_hash
 
@@ -223,7 +253,7 @@ def test_a_policy_counts_from_its_effective_time(send, db):
         db.execute(add, (1002, psycopg.types.json.Jsonb(strict), "0 seconds"))
         assert send(QUIET, "key-00000002").json()["action"] == "WARN"
         used = db.execute("SELECT policy_version FROM decisions ORDER BY created_at").fetchall()
-        assert used == [(1,), (1002,)]
+        assert used == [(2,), (1002,)]
     finally:
         db.execute("TRUNCATE decisions CASCADE")
         db.execute("DELETE FROM policies WHERE version > 1000")
@@ -238,6 +268,8 @@ def worker(client):
 
 def test_live_features_equal_offline_ones_and_decisions_replay(send, db, worker):
     """The whole path: request, tokens, database, worker, Valkey, and back into a decision."""
+    from app import api
+
     world = World(seed=3, people=30, days=20)
     start_normal_life(world)
     start_attacks(world, intensity=60)
@@ -253,7 +285,7 @@ def test_live_features_equal_offline_ones_and_decisions_replay(send, db, worker)
     rows = db.execute(
         """
         SELECT d.idempotency_key, d.features, p.document, d.mule_band, d.degraded, d.score,
-               d.action, d.reasons
+               d.action, d.reasons, d.scam_probability
         FROM decisions d JOIN policies p ON p.version = d.policy_version
         """
     ).fetchall()
@@ -277,11 +309,13 @@ def test_live_features_equal_offline_ones_and_decisions_replay(send, db, worker)
     ]
     assert len({row[5] for row in stored.values()}) > 1  # not only ALLOW
     for payment, offline in zip(paid, play(named), strict=True):
-        live, document, band, degraded, *outcome = stored[f"payment-{payment.id}"]
+        live, document, band, degraded, *outcome, probability = stored[f"payment-{payment.id}"]
         assert live == offline
-        again = policy.decide(
-            policy.Policy.model_validate(document), live, policy.MuleBand(band), degraded
-        )
+        used = policy.Policy.model_validate(document)
+        model = api.scorer.models[used.model.version]
+        scam = model.score(live, used.model.warn_from)
+        assert scam.probability == probability
+        again = policy.decide(used, live, policy.MuleBand(band), degraded, scam)
         assert list(again) == outcome
 
 
@@ -347,7 +381,7 @@ def test_no_account_number_in_logs_traces_or_kafka(spans, send, db, caplog, monk
         monkeypatch.setattr(api.reader, "client", Valkey(port=1))
         send(key="key-00000004")
     traces = "".join(span.to_json() for span in spans.get_finished_spans())
-    for expected in ("read history", "INSERT", "POST /v1/payments/score"):
+    for expected in ("read history", "scam model", "INSERT", "POST /v1/payments/score"):
         assert expected in traces
     events = db.execute("SELECT string_agg(outbox::text, '') FROM outbox").fetchone()[0]
     for account in (RISKY["sender_account"], RISKY["receiver_account"]):

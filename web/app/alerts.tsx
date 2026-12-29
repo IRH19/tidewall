@@ -24,6 +24,11 @@ const REASONS: Record<Alert["reasons"][number], string> = {
   PASTED_ACCOUNT: "Account number was pasted",
   NEW_ACCOUNT: "Receiving account is new",
   MONEY_MOVES_ON: "Money leaves the receiving account quickly",
+  NEW_DEVICE: "Sent from a new device",
+  LONG_ON_SCREEN: "Customer stayed on the payment screen for long",
+  UNUSUAL_HOUR: "Unusual time of day for this customer",
+  MANY_PAYMENTS: "Several payments within an hour",
+  COMBINED_SIGNS: "Several weak signs together",
   RISKY_RECEIVER: "Receiving account looks like a mule",
   CONFIRMED_MULE: "Receiving account is a confirmed mule",
 };
@@ -78,7 +83,7 @@ export function AlertTable({ alerts, arrivedAfter }: { alerts: Alert[]; arrivedA
                 {alert.degraded && (
                   <span className="muted">
                     {" "}
-                    Decided without account history, which was unavailable.
+                    Decided by rules only. Account history or the scam model was unavailable.
                   </span>
                 )}
               </td>

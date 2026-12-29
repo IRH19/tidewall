@@ -2,7 +2,7 @@
 
 Tidewall scores bank transfers in real time. It answers two separate questions: is this customer being tricked right now, and is the receiving account passing on stolen money?
 
-**Status: Phase 3 of 10, features and decisions.** A simulator plays ordinary life, six kinds of scam and eight kinds of mule ring. Each payment is scored from 39 features by a versioned policy, and warned or held payments appear live in the web app. There is no trained model or case handling yet. See [docs/PROGRESS.md](docs/PROGRESS.md).
+**Status: Phase 4 of 10, the scam model.** A simulator plays ordinary life, six kinds of scam and eight kinds of mule ring. A trained model scores each payment from 39 features, a versioned policy turns the score into an action, and warned or held payments appear live in the web app. There is no mule detection or case handling yet. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ![Alerts page: held and warned payments, each drawn as a path from sender to receiver](docs/evidence/phase-1/alerts-desktop-dark.png)
 
@@ -64,6 +64,8 @@ You need 16 GB of RAM, Git, Node.js 24, and Docker Desktop on WSL2.
 | `just seed 5` | Sends 5 risky payments. Add `--ordinary` for harmless ones |
 | `just live 60` | Runs a simulated world for 60 seconds. Add `--speed 7200` or `--seed 7` |
 | `just data` | Builds the simulated data set, checks it for leaks and writes the [data report](docs/data/simulator-report.md) and the [policy report](docs/data/policy-report.md) |
+| `just train` | Trains the scam model on that data and registers it as a candidate |
+| `just evaluate` | Compares the model with the rules and writes the [evaluation report](docs/models/scam-report.md) |
 | `just amlworld` | Downloads and checks IBM AMLworld with your own Kaggle sign-in. [Read this first](docs/data/amlworld.md) |
 | `just replay` | Sends events that a worker could not process back to it |
 | `just down` | Stops everything and keeps the data |
@@ -93,23 +95,35 @@ Every port listens on this computer only.
 
 The two are never mixed, and neither says how a model would do at a real bank.
 
+## The scam model
+
+On the simulated test period, when 0.5% of transfers may raise an alert:
+
+| | Scams found | Scam types it never saw | False alarms per scam |
+|---|---:|---:|---:|
+| Rules only | 29.0% | 23.1% | 4.0 |
+| Scam model | 76.4% | 74.1% | 0.9 |
+
+The [model card](docs/models/scam.md) says what it is for and where it is weak. The [evaluation report](docs/models/scam-report.md) has ranges, slices and the worst mistakes.
+
 ## When something fails
 
 | What is down | What happens to payments |
 |---|---|
 | Valkey | Decided from the request alone, marked as degraded. Large payments are held sooner |
+| The scam model | Decided by rules only, marked as degraded |
 | Redpanda | Decided as usual. Events wait in PostgreSQL and go out later |
 | Neo4j | No effect |
 | PostgreSQL | Refused with 503, because every decision must be recorded. A retry with the same key is safe |
 
-Each row has a test. See [the evidence](docs/evidence/phase-3).
+Each row has a test. See the evidence of [Phase 3](docs/evidence/phase-3) and [Phase 4](docs/evidence/phase-4).
 
 ## Known limits
 
 - Local use only: Keycloak runs over plain HTTP and Redpanda has no authentication.
 - The passwords in `.env` are fixed when the data volumes are first created. After a new clone or a new `.env`, old volumes no longer open and Keycloak fails to start. Run `just reset`, then `just up`.
 - Keycloak imports its settings once. After a change to `config/keycloak/realm.json`, run `just reset`.
-- Decisions come from rules only, and they miss many scams. The [policy report](docs/data/policy-report.md) shows how many, and what other thresholds would cost. The costs behind the thresholds are assumptions.
+- The model still stops one in three real night emergencies, and its probabilities are too low in the middle range. The costs behind its thresholds are assumptions.
 - Measured on one laptop. The numbers are in [docs/evidence](docs/evidence).
 
 ## Licence

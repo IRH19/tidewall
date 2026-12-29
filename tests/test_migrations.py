@@ -23,10 +23,13 @@ def test_upgrade_and_rollback(postgres, monkeypatch):
             "SELECT initiated_at = created_at, rule_version, policy_version FROM decisions"
         ).fetchone()
         assert row == (True, "phase1-1", None)
-        conn.execute("UPDATE decisions SET rule_version = NULL, policy_version = 1")
+        conn.execute("UPDATE decisions SET rule_version = NULL, policy_version = 2")
+    alembic("downgrade", "0002")
+    with psycopg.connect(f"{postgres} dbname=app") as conn:
+        assert conn.execute("SELECT version FROM policies").fetchall() == [(1,)]
     alembic("downgrade", "0001")
     with psycopg.connect(f"{postgres} dbname=app") as conn:
-        assert conn.execute("SELECT rule_version FROM decisions").fetchall() == [("policy-1",)]
+        assert conn.execute("SELECT rule_version FROM decisions").fetchall() == [("policy-2",)]
     alembic("downgrade", "base")
     with psycopg.connect(f"{postgres} dbname=app") as conn:
         left = conn.execute(
