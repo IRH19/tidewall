@@ -24,6 +24,11 @@ up profile="core":
 down:
     docker compose --profile '*' down
 
+# Stop everything and delete all local data
+[confirm("Delete all local Tidewall data? (y/N)")]
+reset:
+    docker compose --profile '*' down --volumes
+
 # Measure memory per container and check it against the budget
 stats:
     uv run python scripts/stack_stats.py

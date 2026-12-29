@@ -4,7 +4,7 @@ Real-time scam and mule account detector on synthetic data. Read [docs/PROGRESS.
 
 ## Commands
 
-`just setup`, `just up [core|full|obs]`, `just down`, `just stats`, `just test`, `just lint`, `just scan`
+`just setup`, `just up [core|full|obs]`, `just down`, `just reset`, `just stats`, `just test`, `just lint`, `just scan`
 
 ## Conventions
 

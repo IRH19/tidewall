@@ -46,6 +46,7 @@ You need 16 GB of RAM, Git, and Docker Desktop on WSL2.
 | `just up full` | Adds Neo4j and the monitoring tools |
 | `just up obs` | Starts the monitoring tools only |
 | `just down` | Stops everything and keeps the data |
+| `just reset` | Stops everything and deletes the local data |
 | `just test` | Runs the tests |
 | `just lint` | Checks style and the no-emoji rule |
 | `just scan` | Runs the security scans |
@@ -64,5 +65,5 @@ Every port listens on this computer only.
 ## Known limits
 
 - Local use only: Keycloak runs over plain HTTP and Redpanda has no authentication.
-- The passwords in `.env` are fixed when the data volumes are first created. If you delete `.env`, the old volumes no longer open.
+- The passwords in `.env` are fixed when the data volumes are first created. After a new clone or a new `.env`, old volumes no longer open and Keycloak fails to start. Run `just reset`, then `just up`.
 - Measured on one laptop. The numbers are in [docs/evidence/phase-0](docs/evidence/phase-0).
