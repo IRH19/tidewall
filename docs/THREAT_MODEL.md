@@ -1,6 +1,6 @@
 # Threat model
 
-Draft, 2026-12-29, updated after Phase 1. Covers the planned system. Complete it before Phase 3 and update it in Phase 9. "Planned" means not built yet.
+Draft, 2026-12-29, updated after Phase 2. Covers the planned system. Complete it before Phase 3 and update it in Phase 9. "Planned" means not built yet.
 
 ## What we protect
 
@@ -30,7 +30,7 @@ Scammers who can send payments, mule account holders, a dishonest or careless em
 | S2 | Spoofing | A stolen analyst session is reused | 5-minute access tokens, encrypted HttpOnly cookie, PKCE, origin check on sign-out | 1 | In place |
 | T1 | Tampering | A payment is replayed or changed under the same key | Idempotency key bound to a hash of the body, 409 on mismatch | 1 | In place |
 | T2 | Tampering | An insider edits or deletes audit history | Append-only role, hash chain, verify command | 8 | Planned |
-| T3 | Tampering | False reports poison the training labels | Label source and delay stored, drift alerts, no automatic retraining | 4, 8 | Planned |
+| T3 | Tampering | False reports poison the training labels | Reports kept apart from the truth, each with its arrival date. Drift alerts, no automatic retraining | 2, 4, 8 | Partly |
 | T4 | Tampering | A payment reference carries instructions for the language model | Delimit and shorten input, check output against facts, model has no tools | 7 | Planned |
 | T5 | Tampering | A dependency or image is replaced | Lockfile, digests, scans in CI | 0 | In place |
 | T6 | Tampering | A rule field runs code | Rules are data with a fixed set of operators | 3 | Planned |

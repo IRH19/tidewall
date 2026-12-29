@@ -4,7 +4,7 @@ Real-time scam and mule account detector on synthetic data. Read [docs/PROGRESS.
 
 ## Commands
 
-`just setup`, `just up [core|full|obs]`, `just down`, `just reset`, `just stats`, `just test`, `just lint`, `just scan`
+`just setup`, `just up [core|full|obs]`, `just down`, `just reset`, `just seed`, `just live`, `just data`, `just amlworld`, `just stats`, `just test`, `just lint`, `just scan`
 
 ## Conventions
 
@@ -15,6 +15,7 @@ Real-time scam and mule account detector on synthetic data. Read [docs/PROGRESS.
 - Never invent a number. Record the command, date, commit and hardware, or write "not measured yet".
 - Every container needs a memory limit, a version with digest, and ports bound to 127.0.0.1. `tests/test_compose.py` checks this.
 - Documented commands must work in PowerShell. Host ports stay below 49152, because Windows reserves random ports above it.
+- Models and features read only `visible/` data. `truth/` is for evaluation.
 - Money is an integer in minor units plus a currency code. Store UTC.
 - Small Conventional Commits. `main` always runs.
 - Decisions go in `docs/adr/`. The display name is set only in `config/product.env`.

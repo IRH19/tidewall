@@ -5,7 +5,7 @@ FROM python:3.13.18-slim-trixie@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305
 COPY --from=uv /uv /bin/uv
 WORKDIR /srv
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --compile-bytecode --python /usr/local/bin/python
+RUN uv sync --locked --no-default-groups --compile-bytecode --python /usr/local/bin/python
 
 FROM python:3.13.18-slim-trixie@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 WORKDIR /srv

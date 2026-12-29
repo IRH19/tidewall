@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 /reports/
+/data/
 
 # Local working copies: the project brief and the third-party Ponytail skills
 /SPEC.md

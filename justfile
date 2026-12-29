@@ -29,6 +29,21 @@ seed count="1" *flags: (_seed (if `docker ps --quiet --filter label=com.docker.c
 _seed $OTEL_SDK_DISABLED count flags:
     @docker compose run --rm --no-deps simulator python -m app.simulator --count {{ count }} {{ flags }}
 
+# Run a live world for some seconds, for example: just live 120, or: just live 120 --speed 7200 --seed 7
+live seconds="120" *flags: (_live (if `docker ps --quiet --filter label=com.docker.compose.service=otel-collector` == "" { "true" } else { "false" }) seconds flags)
+
+_live $OTEL_SDK_DISABLED seconds flags:
+    @docker compose run --rm --no-deps simulator python -m app.simulator --live {{ seconds }} {{ flags }}
+
+# Build the simulated data set in data/simulated, then check it and write docs/data
+data *flags:
+    uv run python -m ml.dataset {{ flags }}
+    uv run python -m ml.report
+
+# Download IBM AMLworld HI-Small with your own Kaggle sign-in, then check it
+amlworld:
+    uv run python -m ml.amlworld
+
 # Stop everything and keep the data
 down:
     docker compose --profile '*' down
@@ -72,8 +87,10 @@ scan-secrets:
 scan-code:
     docker run --rm {{ mount }} {{ semgrep }} semgrep scan --config p/default --config p/python --severity ERROR --error --metrics off
 
+# Exception, 2026-12-29: a crafted image can crash Pillow's ImageMath. Moderate, no fix yet. Only the
+# offline charts use Pillow, and they open no images. It ends by itself when a fix is out.
 scan-dependencies:
-    uv audit --locked
+    uv audit --locked --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
     npm audit --prefix web --audit-level high
 
 # Trivy walks every ignored folder even when told to skip it, so it gets the committed files only
