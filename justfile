@@ -29,6 +29,21 @@ seed count="1" *flags: (_seed (if `docker ps --quiet --filter label=com.docker.c
 _seed $OTEL_SDK_DISABLED count flags:
     @docker compose run --rm --no-deps simulator python -m app.simulator --count {{ count }} {{ flags }}
 
+# Run a live world for some seconds, for example: just live 120, or: just live 120 --speed 7200 --seed 7
+live seconds="120" *flags: (_live (if `docker ps --quiet --filter label=com.docker.compose.service=otel-collector` == "" { "true" } else { "false" }) seconds flags)
+
+_live $OTEL_SDK_DISABLED seconds flags:
+    @docker compose run --rm --no-deps simulator python -m app.simulator --live {{ seconds }} {{ flags }}
+
+# Build the simulated data set in data/simulated, then check it and write docs/data
+data *flags:
+    uv run python -m ml.dataset {{ flags }}
+    uv run python -m ml.report
+
+# Download IBM AMLworld HI-Small with your own Kaggle sign-in, then check it
+amlworld:
+    uv run python -m ml.amlworld
+
 # Stop everything and keep the data
 down:
     docker compose --profile '*' down
