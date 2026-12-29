@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint
+            run: just lint
+          - name: test
+            run: just test
+          - name: scan
+            run: just scan
+          - name: stack
+            run: just up && just stats
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Gitleaks and the emoji check read the whole history
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.14.0
+      - run: uv tool install rust-just==1.60.0
+      - run: just setup
+      - run: ${{ matrix.run }}
+      - if: matrix.name == 'stack' && failure()
+        run: docker compose --env-file config/product.env --env-file .env --profile core logs --tail 100
+      - if: matrix.name == 'scan'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: reports/sbom.cdx.json
+          if-no-files-found: error
