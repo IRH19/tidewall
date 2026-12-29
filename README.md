@@ -2,7 +2,7 @@
 
 Tidewall scores bank transfers in real time. It answers two separate questions: is this customer being tricked right now, and is the receiving account passing on stolen money?
 
-**Status: Phase 1 of 10, thin slice.** A simulated payment is scored by four fixed rules and appears live in the web app. There is no trained model, realistic simulator or case handling yet. See [docs/PROGRESS.md](docs/PROGRESS.md).
+**Status: Phase 2 of 10, data.** A simulator plays ordinary life, six kinds of scam and eight kinds of mule ring. Its payments are scored by four fixed rules and appear live in the web app. There is no trained model or case handling yet. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ![Alerts page: held and warned payments, each drawn as a path from sender to receiver](docs/evidence/phase-1/alerts-desktop-dark.png)
 
@@ -48,6 +48,12 @@ You need 16 GB of RAM, Git, Node.js 24, and Docker Desktop on WSL2.
    just seed
    ```
 
+6. Or run a small simulated world for two minutes. One simulated hour passes every second.
+
+   ```powershell
+   just live
+   ```
+
 `just setup` writes random passwords to `.env`, which stays out of git. `just stats` prints the memory each container uses and fails if anything is unhealthy or over budget.
 
 | Command | What it does |
@@ -56,6 +62,9 @@ You need 16 GB of RAM, Git, Node.js 24, and Docker Desktop on WSL2.
 | `just up full` | Adds Neo4j, tracing and the monitoring tools |
 | `just up obs` | Starts the monitoring tools only |
 | `just seed 5` | Sends 5 risky payments. Add `--ordinary` for harmless ones |
+| `just live 60` | Runs a simulated world for 60 seconds. Add `--speed 7200` or `--seed 7` |
+| `just data` | Builds the simulated data set, checks it for leaks and writes the [data report](docs/data/simulator-report.md) |
+| `just amlworld` | Downloads and checks IBM AMLworld with your own Kaggle sign-in. [Read this first](docs/data/amlworld.md) |
 | `just down` | Stops everything and keeps the data |
 | `just reset` | Stops everything and deletes the local data |
 | `just test` | Runs the tests, with real PostgreSQL and Redpanda in containers |
@@ -76,12 +85,19 @@ You need 16 GB of RAM, Git, Node.js 24, and Docker Desktop on WSL2.
 
 Every port listens on this computer only.
 
+## Data
+
+- [Simulated data](docs/data/simulator.md) for scams, with a [report](docs/data/simulator-report.md) of its distributions, leakage checks and simple baselines.
+- [IBM AMLworld HI-Small](docs/data/amlworld.md) for mule accounts, under its own licence. It is not part of this repository.
+
+The two are never mixed, and neither says how a model would do at a real bank.
+
 ## Known limits
 
 - Local use only: Keycloak runs over plain HTTP and Redpanda has no authentication.
 - The passwords in `.env` are fixed when the data volumes are first created. After a new clone or a new `.env`, old volumes no longer open and Keycloak fails to start. Run `just reset`, then `just up`.
 - Keycloak imports its settings once. After a change to `config/keycloak/realm.json`, run `just reset`.
-- The scoring rules and their weights are placeholders. They have not been tuned or evaluated.
+- The scoring rules and their weights are placeholders. They have not been tuned, and the data report shows that they miss most scams.
 - Measured on one laptop. The numbers are in [docs/evidence](docs/evidence).
 
 ## Licence
