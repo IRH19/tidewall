@@ -6,7 +6,7 @@ from ml import amlworld
 
 
 def write(tmp_path, header=amlworld.HEADER):
-    """Ten ordinary days, then a tail with laundering only, as the publisher describes it."""
+    """Ten ordinary days, then a short tail with laundering only."""
     lines = [header]
     for day in range(1, 11):
         for i in range(400):
@@ -38,7 +38,7 @@ def test_the_split_follows_time_and_keeps_every_row(tmp_path):
 def test_the_report_shows_both_splits(tmp_path):
     text = amlworld.describe(write(tmp_path))
     assert "Rows: 4,003. Laundering: 23 (0.575%)" in text
-    assert "left out of the headline split: 3" in text
+    assert "left out of the headline split: 3. Laundering among them: 3 (100.0%)" in text
     assert "| 2022-09-14 | 1 | 1 | 100.000% |" in text
 
 

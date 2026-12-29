@@ -2,7 +2,7 @@
 
 A public synthetic set of bank transactions with laundering labels, made by IBM. Tidewall uses it to find mule accounts. It is separate from [our own simulator](simulator.md), and the results are never combined.
 
-**Status: not downloaded yet, so nothing here is measured by us.** After the download, `just amlworld` writes the measured report next to this page.
+Measured on 2026-12-29: 5,078,345 transactions, 5,177 of them laundering (0.102%). The [report](amlworld-report.md) has the label balance per day and both splits.
 
 ## Source and licence
 
@@ -34,7 +34,13 @@ The first command opens Kaggle in your browser. Tidewall never sees your passwor
 
 ## What the publisher says
 
-The Kaggle page lists about 5 million transactions and 515,000 accounts from 1 to 10 September 2022, with 1 laundering transaction in 981. It also says that some transactions come after that period, and that **all of those are laundering**.
+The Kaggle page lists about 5 million transactions and 515,000 accounts from 1 to 10 September 2022, with 1 laundering transaction in 981. It also says that some transactions come after that period, and that all of those are laundering.
+
+## What we measured instead
+
+There is a tail of 1,108 rows from 11 to 18 September, but it is **not all laundering**: 655 rows are, or 59%. An ordinary day has between 0.03% and 0.21%.
+
+Those few rows matter. They are 0.1% of the paper's test period and hold 36% of its laundering rows (655 of 1,798).
 
 ## The tail, and two splits
 

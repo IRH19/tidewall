@@ -105,6 +105,8 @@ def describe(path: Path) -> str:
     rows = read(path)
     trimmed = without_tail(rows)
     laundering = rows["laundering"].sum()
+    tail = rows.height - trimmed.height
+    tail_laundering = laundering - trimmed["laundering"].sum()
     return "\n".join(
         [
             "# AMLworld HI-Small: label balance and splits",
@@ -114,7 +116,8 @@ def describe(path: Path) -> str:
             f"- Date and commit: {datetime.now(UTC):%Y-%m-%d}, `{commit()}`",
             f"- File: `{path.name}`, SHA-256 `{digest(path)}`",
             f"- Rows: {rows.height:,}. Laundering: {laundering:,} ({laundering / rows.height:.3%})",
-            f"- Rows in the tail, left out of the headline split: {rows.height - trimmed.height:,}",
+            f"- Rows in the tail, left out of the headline split: {tail:,}."
+            f" Laundering among them: {tail_laundering:,} ({tail_laundering / max(tail, 1):.1%})",
             "",
             "## Label balance per day",
             "",
