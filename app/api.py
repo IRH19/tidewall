@@ -39,6 +39,7 @@ from app.models import (
     PaymentScored,
     Problem,
 )
+from app.scam_model import Scorer
 
 log = logging.getLogger("app.api")
 # A stream also checks for new alerts on this interval, in case a wake-up was lost.
@@ -53,6 +54,7 @@ EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 pool = ConnectionPool(open=False, min_size=2, max_size=10, timeout=2)
 reader = Reader()
+scorer = Scorer()
 wakeups: set[asyncio.Event] = set()
 
 
@@ -168,12 +170,13 @@ INSERT_DECISION = """
     INSERT INTO decisions (id, client_id, idempotency_key, request_hash,
         sender_token, sender_last4, receiver_token, receiver_last4,
         amount_minor, currency, initiated_at, features, feature_version, policy_version,
-        mule_band, mule_updated_at, degraded, score, action, reasons)
+        mule_band, mule_updated_at, model_version, scam_probability, degraded, score, action,
+        reasons)
     VALUES (%(id)s, %(client_id)s, %(idempotency_key)s, %(request_hash)s,
         %(sender_token)s, %(sender_last4)s, %(receiver_token)s, %(receiver_last4)s,
         %(amount_minor)s, %(currency)s, %(initiated_at)s, %(features)s, %(feature_version)s,
-        %(policy_version)s, %(mule_band)s, %(mule_updated_at)s, %(degraded)s, %(score)s,
-        %(action)s, %(reasons)s)
+        %(policy_version)s, %(mule_band)s, %(mule_updated_at)s, %(model_version)s,
+        %(scam_probability)s, %(degraded)s, %(score)s, %(action)s, %(reasons)s)
     ON CONFLICT (client_id, idempotency_key) DO NOTHING
 """
 
@@ -211,11 +214,16 @@ def score_payment(
         ),
         history,
     )
-    degraded = history is None
 
     with pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         context = policy.load(cur, receiver)
-        score, action, reasons = policy.decide(context.policy, values, context.mule, degraded)
+        model, scam = context.policy.model, None
+        # The model learned with history. Without it, the rules decide.
+        if model and history is not None:
+            with telemetry.tracer.start_as_current_span("scam model"):
+                scam = scorer.score(model.version, model.sha256, values, model.warn_from)
+        degraded = history is None or (model is not None and scam is None)
+        score, action, reasons = policy.decide(context.policy, values, context.mule, degraded, scam)
         decision = {
             "id": decision_id,
             "client_id": caller.client_id,
@@ -233,6 +241,8 @@ def score_payment(
             "policy_version": context.version,
             "mule_band": context.mule,
             "mule_updated_at": context.mule_updated_at,
+            "model_version": model.version if scam else None,
+            "scam_probability": scam.probability if scam else None,
             "degraded": degraded,
             "score": score,
             "action": action,

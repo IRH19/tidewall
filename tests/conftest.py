@@ -156,6 +156,7 @@ def client(db, token, store):
     api.reader = api.Reader()
     # The real time limit of 50 ms would only make a busy test machine fail.
     api.reader.client = store
+    api.scorer = api.Scorer(timeout=5)
     with TestClient(api.app) as test_client:
         yield test_client
 
