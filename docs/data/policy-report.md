@@ -2,7 +2,7 @@
 
 Written by `just data`. Do not edit by hand. The policy is `migrations/policies/1.json`, and the costs are planning assumptions in `config/costs.toml`, not measurements.
 
-- Date and commit: 2026-12-29, `253b7b1`
+- Date and commit: 2026-12-29, `68b6ffa`
 - Cheapest thresholds on the training period: warn from 60, hold from 80. In use: 60 and 80
 
 ## Rules

@@ -2,7 +2,7 @@
 
 Written by `just data`. Do not edit by hand. What the data is for and how it is made: [data sheet](simulator.md).
 
-- Date and commit: 2026-12-29, `253b7b1`
+- Date and commit: 2026-12-29, `68b6ffa`
 - Seed 1, 8,000 people, 180 days, Python 3.13.18, Polars 2.2.0
 - Checks: all passed
 

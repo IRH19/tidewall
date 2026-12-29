@@ -45,7 +45,7 @@ Containers were stopped one at a time while payments were sent. `just up full`.
 
 ## Detection
 
-Test period, when 0.5% of transfers may raise an alert. Commit `253b7b1`, [data report](../../data/simulator-report.md).
+Test period, when 0.5% of transfers may raise an alert. Commit `68b6ffa`, [data report](../../data/simulator-report.md).
 
 | Rules | Known scams found | Held-out scams found |
 |---|---:|---:|
