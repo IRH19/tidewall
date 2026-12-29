@@ -12,7 +12,7 @@ from app.models import PaymentRequest
 from app.sim.attacks import HELD_OUT_PATTERNS, HELD_OUT_SCAMS, PATTERNS, SCAMS
 from app.sim.engine import Account, Engine, Pay, Truth
 from app.sim.normal import HARD_NEGATIVES
-from app.sim.world import FESTIVALS, World
+from app.sim.world import DAY, FESTIVALS, World
 from app.simulator import live, request
 from ml import checks, report
 from ml.dataset import build, splits
@@ -169,15 +169,18 @@ def test_the_report_is_written_from_the_files(tables, world, split, tmp_path):
     manifest["split"] = {name: at.isoformat() for name, at in split.items()}
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
-    text, problems = report.describe(tmp_path, tmp_path / "out")
+    reports, problems = report.describe(tmp_path, tmp_path / "out")
     assert problems == []
-    assert "Checks: all passed" in text
-    assert len(list((tmp_path / "out").glob("*.png"))) == 3
+    assert "Checks: all passed" in reports["simulator-report.md"]
+    assert "| MONEY_MOVES_ON |" in reports["policy-report.md"]
+    assert len(list((tmp_path / "out").glob("*.png"))) == 4
 
 
 def test_live_payments_fit_the_api_and_hide_the_truth():
-    for payment in islice(live(World(seed=1, people=200, days=30)), 500):
-        body = request(payment)
+    world = World(seed=1, people=200, days=30)
+    shift = int(datetime.now(UTC).timestamp()) - world.start - 25 * DAY
+    for payment in islice(live(world), 500):
+        body = request(payment, shift)
         PaymentRequest.model_validate(body)
         assert payment.pay.truth.scenario not in json.dumps(body)
 

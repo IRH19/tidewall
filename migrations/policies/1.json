@@ -1,0 +1,87 @@
+{
+  "rules": [
+    {
+      "reason": "REMOTE_ACCESS",
+      "when": [
+        {"feature": "remote_access", "op": "eq", "value": true}
+      ],
+      "points": 30
+    },
+    {
+      "reason": "REMOTE_ACCESS",
+      "when": [
+        {"feature": "remote_access", "op": "eq", "value": true},
+        {"feature": "active_call", "op": "eq", "value": true}
+      ],
+      "points": 0,
+      "at_least": "HOLD"
+    },
+    {
+      "reason": "ACTIVE_CALL",
+      "when": [
+        {"feature": "active_call", "op": "eq", "value": true}
+      ],
+      "points": 25
+    },
+    {
+      "reason": "LIMIT_RAISED",
+      "when": [
+        {"feature": "limit_raised", "op": "eq", "value": true}
+      ],
+      "points": 30
+    },
+    {
+      "reason": "MOST_OF_BALANCE",
+      "when": [
+        {"feature": "share_of_balance", "op": "gte", "value": 0.5}
+      ],
+      "points": 30
+    },
+    {
+      "reason": "UNUSUAL_AMOUNT",
+      "when": [
+        {"feature": "amount_vs_usual", "op": "gte", "value": 5}
+      ],
+      "points": 25
+    },
+    {
+      "reason": "PASTED_ACCOUNT",
+      "when": [
+        {"feature": "pasted_account", "op": "eq", "value": true}
+      ],
+      "points": 20
+    },
+    {
+      "reason": "NAME_MISMATCH",
+      "when": [
+        {"feature": "name_mismatch", "op": "eq", "value": true}
+      ],
+      "points": 15
+    },
+    {
+      "reason": "NEW_ACCOUNT",
+      "when": [
+        {"feature": "receiver_age_days", "op": "lte", "value": 90}
+      ],
+      "points": 25
+    },
+    {
+      "reason": "MONEY_MOVES_ON",
+      "when": [
+        {"feature": "receiver_hold_minutes", "op": "lte", "value": 360}
+      ],
+      "points": 35
+    }
+  ],
+  "warn_from": 60,
+  "hold_from": 80,
+  "degraded": {
+    "large_amount_minor": 500000,
+    "hold_from": 60
+  },
+  "actions": {
+    "low": {"unknown": "ALLOW", "low": "ALLOW", "medium": "ALLOW", "high": "WARN", "confirmed": "BLOCK"},
+    "medium": {"unknown": "WARN", "low": "WARN", "medium": "WARN", "high": "HOLD", "confirmed": "BLOCK"},
+    "high": {"unknown": "HOLD", "low": "HOLD", "medium": "HOLD", "high": "HOLD", "confirmed": "BLOCK"}
+  }
+}
