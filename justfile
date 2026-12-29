@@ -15,10 +15,19 @@ default:
 setup:
     uv sync --locked
     uv run python scripts/setup_env.py
+    npm ci --prefix web --no-fund --no-audit
 
-# Start the stack: core, full or obs
-up profile="core":
-    docker compose --profile {{ profile }} up --detach --wait --wait-timeout 300
+# Start the stack: core, full (with tracing) or obs
+up profile="core": (_up profile if profile == "core" { "true" } else { "false" })
+
+_up profile $OTEL_SDK_DISABLED:
+    docker compose --profile {{ profile }} up --detach --build --wait --wait-timeout 300
+
+# Send sample payments, for example: just seed 5, or: just seed 3 --ordinary
+seed count="1" *flags: (_seed (if `docker ps --quiet --filter label=com.docker.compose.service=otel-collector` == "" { "true" } else { "false" }) count flags)
+
+_seed $OTEL_SDK_DISABLED count flags:
+    @docker compose run --rm --no-deps simulator python -m app.simulator --count {{ count }} {{ flags }}
 
 # Stop everything and keep the data
 down:
@@ -37,14 +46,25 @@ stats:
 test:
     uv run pytest -q
 
-# Check style and the no-emoji rule
+# Run the browser tests. Needs a running full stack and, once, `npx --prefix web playwright install chromium`
+e2e:
+    npm run --prefix web e2e
+
+# Regenerate the API schema and the web client's types from the code
+api-types:
+    uv run python scripts/export_openapi.py
+    npm run --prefix web types
+
+# Check style, types and the no-emoji rule
 lint:
     uv run ruff check .
     uv run ruff format --check .
     uv run python scripts/check_emoji.py
+    npm run --prefix web lint
+    npm run --prefix web types -- --check
 
 # Run every security scan and write reports/sbom.cdx.json
-scan: scan-secrets scan-code scan-dependencies scan-config sbom
+scan: scan-secrets scan-code scan-dependencies scan-config scan-images sbom
 
 scan-secrets:
     docker run --rm {{ mount }} {{ gitleaks }} git --redact --no-banner .
@@ -54,9 +74,20 @@ scan-code:
 
 scan-dependencies:
     uv audit --locked
+    npm audit --prefix web --audit-level high
 
-scan-config:
-    docker run --rm {{ mount }} -v trivy-cache:/root/.cache {{ trivy }} fs --no-progress --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --skip-dirs .venv --skip-dirs .claude .
+# Trivy walks every ignored folder even when told to skip it, so it gets the committed files only
+_source:
+    git archive --output .git/source.tar HEAD
 
-sbom:
-    docker run --rm {{ mount }} -v '{{ justfile_directory() }}/reports:/reports' {{ trivy }} fs --no-progress --format cyclonedx --output /reports/sbom.cdx.json .
+# Known vulnerabilities are covered by scan-dependencies and scan-images
+scan-config: _source
+    docker run --rm {{ mount }} -v trivy-cache:/root/.cache --entrypoint sh {{ trivy }} -c 'mkdir /s && tar xf .git/source.tar -C /s && trivy fs --no-progress --scanners misconfig --severity HIGH,CRITICAL --exit-code 1 /s'
+
+scan-images:
+    docker compose --profile core build migrate web
+    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache {{ trivy }} image --no-progress --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 tidewall-app
+    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache {{ trivy }} image --no-progress --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 tidewall-web
+
+sbom: _source
+    docker run --rm {{ mount }} -v '{{ justfile_directory() }}/reports:/reports' --entrypoint sh {{ trivy }} -c 'mkdir /s && tar xf .git/source.tar -C /s && trivy fs --no-progress --format cyclonedx --output /reports/sbom.cdx.json /s'

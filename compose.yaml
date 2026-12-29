@@ -7,6 +7,36 @@ x-hardening: &hardening
     driver: json-file
     options: { max-size: 10m, max-file: "3" }
 
+x-app: &app
+  <<: *hardening
+  image: tidewall-app
+  profiles: [core, full]
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+
+x-app-env: &app-env
+  PGHOST: postgres
+  PGDATABASE: app
+  PGUSER: service
+  PGPASSWORD: ${SERVICE_DB_PASSWORD:?run just setup first}
+  KAFKA_BROKERS: redpanda:9092
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  # `just up full` turns tracing on. In core there is no collector to send traces to.
+  OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
+
+x-worker: &worker
+  <<: *app
+  mem_limit: 256m
+  restart: on-failure
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redpanda: { condition: service_healthy }
+  healthcheck:
+    test: [CMD-SHELL, "find /tmp/alive -newermt '-30 seconds' | grep -q ."]
+    interval: 10s
+    retries: 6
+
 services:
   postgres:
     <<: *hardening
@@ -86,7 +116,7 @@ services:
     profiles: [core, full]
     mem_limit: 768m
     # shortcut: start-dev serves plain HTTP, switch to `start` with TLS before any public host.
-    command: [start-dev]
+    command: [start-dev, --import-realm]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run just setup first}
@@ -95,9 +125,19 @@ services:
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?run just setup first}
       KC_HEALTH_ENABLED: "true"
+      # Browsers use localhost, containers use keycloak:8080, and tokens always name localhost.
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      PRODUCT_NAME: ${PRODUCT_NAME:?start the stack with just up}
+      WEB_CLIENT_SECRET: ${WEB_CLIENT_SECRET:?run just setup first}
+      SIMULATOR_CLIENT_SECRET: ${SIMULATOR_CLIENT_SECRET:?run just setup first}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?run just setup first}
       # The default 70% heap plus about 300 MB of non-heap would not fit in 768 MB.
       JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=50 -XX:InitialRAMPercentage=25
     ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - ./config/keycloak:/opt/keycloak/data/import:ro
+      - ./config/keycloak-theme:/opt/keycloak/themes/app:ro
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:
@@ -109,6 +149,85 @@ services:
         - exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && grep -q '"UP"' <&3
       interval: 10s
       retries: 18
+
+  migrate:
+    <<: *app
+    build: .
+    mem_limit: 128m
+    command: [alembic, upgrade, head]
+    environment:
+      <<: *app-env
+      PGUSER: app
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run just setup first}
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:?run just setup first}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    mem_limit: 512m
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: scoring-api
+      ACCOUNT_TOKEN_KEY: ${ACCOUNT_TOKEN_KEY:?run just setup first}
+      OIDC_ISSUER: http://localhost:8080/realms/app
+      OIDC_JWKS_URL: http://keycloak:8080/realms/app/protocol/openid-connect/certs
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      retries: 6
+
+  relay:
+    <<: *worker
+    command: [python, -m, app.relay]
+    environment: { <<: *app-env, OTEL_SERVICE_NAME: outbox-relay }
+
+  alert-worker:
+    <<: *worker
+    command: [python, -m, app.alert_worker]
+    environment: { <<: *app-env, OTEL_SERVICE_NAME: alert-worker }
+
+  # Run on demand by `just seed`.
+  simulator:
+    <<: *app
+    profiles: [tools]
+    mem_limit: 256m
+    command: [python, -m, app.simulator]
+    environment:
+      OTEL_SERVICE_NAME: simulator
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
+      API_URL: http://api:8000
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/app/protocol/openid-connect/token
+      OIDC_CLIENT_ID: simulator
+      OIDC_CLIENT_SECRET: ${SIMULATOR_CLIENT_SECRET:?run just setup first}
+
+  web:
+    <<: *hardening
+    build: web
+    image: tidewall-web
+    profiles: [core, full]
+    mem_limit: 512m
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      PRODUCT_NAME: ${PRODUCT_NAME:?start the stack with just up}
+      APP_ORIGIN: http://localhost:3000
+      API_URL: http://api:8000
+      OIDC_ISSUER: http://localhost:8080/realms/app
+      OIDC_INTERNAL_URL: http://keycloak:8080/realms/app
+      OIDC_CLIENT_SECRET: ${WEB_CLIENT_SECRET:?run just setup first}
+      SESSION_SECRET: ${SESSION_SECRET:?run just setup first}
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, wget, -q, --spider, "http://127.0.0.1:3000/signed-out"]
+      interval: 10s
+      retries: 6
 
   neo4j:
     <<: *hardening

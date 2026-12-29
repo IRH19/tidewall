@@ -73,7 +73,9 @@ def main() -> int:
         limit = box["HostConfig"]["Memory"] / 2**20
         mib = used.get(box["Id"][:12], 0.0)
         total_used, total_limit = total_used + mib, total_limit + limit
-        if state != "healthy":
+        if state == "exited" and box["State"]["ExitCode"] == 0:
+            state = "finished"
+        if state not in ("healthy", "finished"):
             problems.append(f"{name} is {state}")
         if box["State"]["OOMKilled"]:
             problems.append(f"{name} was killed for running out of memory")

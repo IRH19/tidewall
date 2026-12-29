@@ -11,8 +11,8 @@ from setup_env import NAMES
 
 ROOT = Path(__file__).parents[1]
 MIB = 2**20
-# Agreed limits for parts that later phases add: scoring API, workers, web, simulator, load tester.
-RESERVED_MIB = 512 + 768 + 512 + 256 + 256
+# Agreed limits for parts that later phases add: more workers and the load tester.
+RESERVED_MIB = 256 + 256
 
 
 @pytest.fixture(scope="module")
@@ -36,14 +36,22 @@ def test_nothing_is_reachable_from_the_network(services):
 
 
 def test_images_are_pinned_by_version_and_digest(services):
-    for name, service in services.items():
-        assert re.search(r":v?\d+\.\d+[^@]*@sha256:[0-9a-f]{64}$", service["image"]), name
+    ours = {name for name, service in services.items() if service["image"].startswith("tidewall-")}
+    assert ours == {"migrate", "api", "relay", "alert-worker", "simulator", "web"}
+    images = {name: s["image"] for name, s in services.items() if name not in ours}
+    for path in ("Dockerfile", "web/Dockerfile"):
+        lines = re.findall(r"^FROM (\S+)", (ROOT / path).read_text(encoding="utf-8"), re.MULTILINE)
+        images |= {f"{path} {n}": line for n, line in enumerate(lines)}
+    for name, image in images.items():
+        assert re.search(r":v?\d+\.\d+[^@]*@sha256:[0-9a-f]{64}$", image), name
 
 
 def test_profiles(services):
     members = {
         profile: {n for n, s in services.items() if profile in s["profiles"]}
-        for profile in ("core", "full", "obs")
+        for profile in ("core", "full", "obs", "tools")
     }
-    assert members["core"] == {"postgres", "valkey", "redpanda", "keycloak"}
-    assert members["full"] == set(services) == members["core"] | members["obs"] | {"neo4j"}
+    apps = {"migrate", "api", "relay", "alert-worker", "web"}
+    assert members["core"] == {"postgres", "valkey", "redpanda", "keycloak"} | apps
+    assert members["full"] == members["core"] | members["obs"] | {"neo4j"}
+    assert set(services) == members["full"] | members["tools"]

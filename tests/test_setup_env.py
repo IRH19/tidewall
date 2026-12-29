@@ -1,14 +1,22 @@
-from setup_env import NAMES, write_env
+from setup_env import NAMES, add_missing
 
 
-def test_creates_unique_passwords_and_never_overwrites(tmp_path):
+def values(env):
+    return dict(line.split("=", 1) for line in env.read_text().splitlines())
+
+
+def test_creates_unique_passwords(tmp_path):
     env = tmp_path / ".env"
-    assert write_env(env)
-    first = env.read_text()
-    values = dict(line.split("=", 1) for line in first.splitlines())
-    assert list(values) == NAMES
-    assert len(set(values.values())) == len(NAMES)
-    assert min(map(len, values.values())) >= 32
+    assert add_missing(env) == NAMES
+    assert len(set(values(env).values())) == len(NAMES)
+    assert min(map(len, values(env).values())) >= 32
+    assert add_missing(env) == []
 
-    assert not write_env(env)
-    assert env.read_text() == first
+
+def test_keeps_existing_values_and_adds_new_names(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("OWN=1\nPOSTGRES_PASSWORD=keep")  # no newline at the end
+    assert "POSTGRES_PASSWORD" not in add_missing(env)
+    assert values(env)["POSTGRES_PASSWORD"] == "keep"
+    assert values(env)["OWN"] == "1"
+    assert set(NAMES) < set(values(env))

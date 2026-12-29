@@ -1,0 +1,113 @@
+/* The colours match web/app/globals.css. */
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 600;
+  src: url("../fonts/chakra-petch.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-weight: 200 800;
+  src: url("../fonts/atkinson.woff2") format("woff2");
+}
+
+:root {
+  --page: #f4f7fc;
+  --text: #04060c;
+  --muted: #46546f;
+  --link: #2a35e0;
+  --on-link: #f4f7fc;
+  --live: #0b6e69;
+}
+
+:root.pf-v5-theme-dark {
+  --page: #04060c;
+  --text: #eaf2ff;
+  --muted: #9db0d0;
+  --link: #94a3ff;
+  --on-link: #04060c;
+  --live: #45e6dc;
+}
+
+:root,
+:root.pf-v5-theme-dark {
+  --pf-v5-global--FontFamily--text: "Atkinson Hyperlegible Next", sans-serif;
+  --pf-v5-global--FontFamily--heading: "Chakra Petch", sans-serif;
+  --pf-v5-global--Color--100: var(--text);
+  --pf-v5-global--primary-color--100: var(--link);
+}
+
+.login-pf body {
+  background: var(--page);
+  color: var(--text);
+}
+
+.pf-v5-c-login {
+  padding: 1.5rem;
+}
+
+.pf-v5-c-login__container {
+  grid-template-columns: minmax(0, 24rem);
+  justify-content: start;
+  gap: 2.5rem;
+}
+
+.pf-v5-c-login__header,
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-body {
+  padding: 0;
+}
+
+.pf-v5-c-login__main {
+  margin: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.pf-v5-c-login__main-header {
+  margin-bottom: 1.5rem;
+  border: 0;
+}
+
+#kc-header-wrapper {
+  color: var(--text) !important;
+  font: 600 1rem/1.5 "Chakra Petch", sans-serif;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+
+#kc-page-title {
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.pf-v5-c-form__label-text {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.pf-v5-c-form-control,
+.pf-v5-c-button.pf-m-control {
+  background: none;
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after,
+.pf-v5-c-button.pf-m-control::before,
+.pf-v5-c-button.pf-m-control::after {
+  border: 1px solid var(--muted);
+}
+
+.pf-v5-c-button.pf-m-primary {
+  min-height: 2.5rem;
+  border-radius: 2px;
+  background: var(--link);
+  color: var(--on-link);
+}
+
+:focus-visible,
+.pf-v5-c-form-control > :focus-visible {
+  outline: 2px solid var(--live) !important;
+  outline-offset: 2px;
+}

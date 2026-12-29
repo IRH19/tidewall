@@ -9,3 +9,10 @@ __pycache__/
 /SPEC.md
 /.claude/skills/
 /.claude/settings.local.json
+
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+/web/test-results/
+/web/playwright-report/

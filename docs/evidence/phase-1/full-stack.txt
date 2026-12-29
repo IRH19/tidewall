@@ -1,0 +1,22 @@
+Measured 2026-12-29 10:31 UTC at commit 70d4ee2
+Docker 29.9.2, 16 CPUs, 8.7 GiB
+
+service           used MiB  limit MiB  state
+alert-worker            44        256  healthy
+api                     67        512  healthy
+grafana                278        320  healthy
+keycloak               682        768  healthy
+loki                    56        176  healthy
+migrate                  0        128  finished
+neo4j                  902       1536  healthy
+otel-collector          84        128  healthy
+postgres                81        768  healthy
+prometheus              63        224  healthy
+redpanda               171       1024  healthy
+relay                   44        256  healthy
+tempo                  103        176  healthy
+valkey                   9        384  healthy
+web                     75        512  healthy
+total                 2659       7168
+
+OK: within 8192 MiB

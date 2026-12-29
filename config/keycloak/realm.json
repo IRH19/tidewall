@@ -1,0 +1,83 @@
+{
+  "realm": "app",
+  "enabled": true,
+  "displayName": "${PRODUCT_NAME}",
+  "loginTheme": "app",
+  "sslRequired": "external",
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "roles": {
+    "realm": [
+      { "name": "analyst", "description": "Reads and works alerts" },
+      { "name": "payment-channel", "description": "Sends payments to be scored" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "web",
+      "secret": "${WEB_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": ["http://localhost:3000/auth/callback"],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        {
+          "name": "api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.custom.audience": "api", "access.token.claim": "true" }
+        }
+      ]
+    },
+    {
+      "clientId": "simulator",
+      "secret": "${SIMULATOR_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.custom.audience": "api", "access.token.claim": "true" }
+        }
+      ]
+    }
+  ],
+  "scopeMappings": [
+    { "client": "web", "roles": ["analyst"] },
+    { "client": "simulator", "roles": ["payment-channel"] }
+  ],
+  "users": [
+    {
+      "username": "analyst",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "Analyst",
+      "email": "analyst@example.invalid",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD}" }],
+      "realmRoles": ["analyst"]
+    },
+    {
+      "username": "visitor",
+      "enabled": true,
+      "firstName": "Demo",
+      "lastName": "Visitor",
+      "email": "visitor@example.invalid",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD}" }]
+    },
+    {
+      "username": "service-account-simulator",
+      "enabled": true,
+      "serviceAccountClientId": "simulator",
+      "realmRoles": ["payment-channel"]
+    }
+  ]
+}

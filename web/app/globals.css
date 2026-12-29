@@ -1,0 +1,285 @@
+@import "@fontsource/chakra-petch/latin-600.css";
+@import "@fontsource-variable/atkinson-hyperlegible-next/index.css";
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f4f7fc, #04060c);
+  --row-hover: light-dark(#e6ecf7, #0a1020);
+  --line: light-dark(#c3cee2, #22305a);
+  --text: light-dark(#04060c, #eaf2ff);
+  --muted: light-dark(#46546f, #9db0d0);
+  --link: light-dark(#2a35e0, #94a3ff);
+  --live: light-dark(#0b6e69, #45e6dc);
+  --medium: light-dark(#805300, #f5b642);
+  --high: light-dark(#b3261e, #ff6b5e);
+  --display: "Chakra Petch", sans-serif;
+  --data: "Atkinson Hyperlegible Next Variable", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 400 1rem/1.5 var(--data);
+  font-variant-numeric: tabular-nums;
+}
+
+h1 {
+  margin: 0;
+  font: 600 1.75rem/1.2 var(--display);
+}
+
+p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+a {
+  color: var(--link);
+}
+
+code {
+  font: inherit;
+  font-weight: 700;
+}
+
+button {
+  min-height: 2.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--link);
+  border-radius: 2px;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--row-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--live);
+  outline-offset: 2px;
+}
+
+.hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Page frame */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.product {
+  margin-right: auto;
+  font: 600 1rem/1.5 var(--display);
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+main {
+  padding: 1.5rem;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.message {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding-block: 1.5rem;
+}
+
+.live {
+  color: var(--live);
+}
+
+.interrupted {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--medium);
+  font-weight: 700;
+}
+
+.live::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.5rem;
+  background: currentColor;
+}
+
+/* Alerts */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  padding: 0.5rem 1.5rem 0.5rem 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+td {
+  padding: 0.75rem 1.5rem 0.75rem 0;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+
+td:nth-child(1),
+td:nth-child(2) {
+  white-space: nowrap;
+}
+
+tbody tr:hover {
+  background: var(--row-hover);
+}
+
+.amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+td.amount {
+  font-weight: 700;
+}
+
+.HOLD {
+  --risk: var(--high);
+}
+
+.WARN {
+  --risk: var(--medium);
+}
+
+.decision {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--risk);
+  font-weight: 700;
+}
+
+.path {
+  display: flex;
+  align-items: center;
+  min-width: 18rem;
+  max-width: 32rem;
+  white-space: nowrap;
+}
+
+.path .leg {
+  flex: 1;
+  margin-inline: 0.5rem;
+  border-top: 2px solid var(--muted);
+}
+
+.path .gate {
+  width: 4px;
+  height: 1.25rem;
+  background: var(--risk);
+}
+
+.WARN .gate {
+  height: 1.5rem;
+  border-block: 8px solid var(--risk);
+  background: none;
+}
+
+.path .leg:has(+ .gate) {
+  margin-right: 0;
+}
+
+.path .gate + .leg {
+  margin-left: 0;
+}
+
+.HOLD .gate + .leg {
+  border-top-style: dashed;
+}
+
+.WARN .leg:has(+ .gate) {
+  margin-right: -4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arrived {
+    animation: arrive 200ms ease-out;
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@media (max-width: 60rem) {
+  main,
+  .bar {
+    padding-inline: 1rem;
+  }
+
+  thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem 1rem;
+    padding-block: 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  td {
+    padding: 0;
+    border: 0;
+  }
+
+  td:nth-child(1) {
+    order: 1;
+    color: var(--muted);
+  }
+
+  td:nth-child(n + 4) {
+    order: 2;
+    grid-column: 1 / -1;
+  }
+
+  .path {
+    min-width: 0;
+    max-width: none;
+  }
+}
