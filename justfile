@@ -76,14 +76,18 @@ scan-dependencies:
     uv audit --locked
     npm audit --prefix web --audit-level high
 
+# Trivy walks every ignored folder even when told to skip it, so it gets the committed files only
+_source:
+    git archive --output .git/source.tar HEAD
+
 # Known vulnerabilities are covered by scan-dependencies and scan-images
-scan-config:
-    docker run --rm {{ mount }} -v trivy-cache:/root/.cache {{ trivy }} fs --no-progress --scanners misconfig --severity HIGH,CRITICAL --exit-code 1 --skip-dirs .venv --skip-dirs .claude --skip-dirs web/node_modules --skip-dirs web/.next .
+scan-config: _source
+    docker run --rm {{ mount }} -v trivy-cache:/root/.cache --entrypoint sh {{ trivy }} -c 'mkdir /s && tar xf .git/source.tar -C /s && trivy fs --no-progress --scanners misconfig --severity HIGH,CRITICAL --exit-code 1 /s'
 
 scan-images:
     docker compose --profile core build migrate web
     docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache {{ trivy }} image --no-progress --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 tidewall-app
     docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache {{ trivy }} image --no-progress --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 tidewall-web
 
-sbom:
-    docker run --rm {{ mount }} -v '{{ justfile_directory() }}/reports:/reports' {{ trivy }} fs --no-progress --skip-dirs .venv --skip-dirs .claude --skip-dirs web/node_modules --skip-dirs web/.next --format cyclonedx --output /reports/sbom.cdx.json .
+sbom: _source
+    docker run --rm {{ mount }} -v '{{ justfile_directory() }}/reports:/reports' --entrypoint sh {{ trivy }} -c 'mkdir /s && tar xf .git/source.tar -C /s && trivy fs --no-progress --format cyclonedx --output /reports/sbom.cdx.json /s'
