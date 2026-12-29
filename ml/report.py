@@ -400,7 +400,8 @@ def describe(folder: Path, out: Path) -> tuple[dict[str, str], list[str]]:
             ["Baseline", "Average precision", "Recall, known scams", "Recall, held-out scams"],
             results,
         ),
-        "These exist to test the data. They are not the product's model, which comes in Phase 4.",
+        "These exist to test the data. The product's model has its own"
+        " [report](../models/scam-report.md).",
         "",
         f"Mule accounts: boosted trees on seven simple totals per account reach an average"
         f" precision of {mule['average_precision']:.3f} over {mule['accounts']:,} accounts of the"
