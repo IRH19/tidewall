@@ -11,7 +11,7 @@ Hardware: Ryzen 7 7735HS, 16 GB RAM, Windows 11, Docker Desktop on WSL2 with a 9
 | Held-out attack types | Pass, two scam types and two mule patterns, only in the test period | `just data`, `just test` |
 | Late and imperfect labels | Pass, delays and mistakes measured in the report | `just data` |
 | Leakage checks | Pass for seed 1, and for seeds 11 and 12 with 2,500 people | `just data` |
-| AMLworld label balance | **Not measured yet**, the download needs a Kaggle sign-in | `just amlworld` |
+| AMLworld label balance | Measured, see the [report](../../data/amlworld-report.md). Recounted with separate `awk` code, same totals for every day, the tail and the headline split | `just amlworld` |
 
 ## Tried by hand
 

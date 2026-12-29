@@ -13,6 +13,8 @@ A review before Phase 0 found places where the brief contradicts itself or canno
 3. **The Phase 0 memory gate covers infrastructure only.** The API, workers and web app do not exist yet and placeholders are banned. The full stack is measured again in Phase 1.
 4. **The `justfile` lists only commands that work.** The other names in the brief arrive with the phase that needs them, as listed in [PROGRESS](../PROGRESS.md).
 
+**Measured on 2026-12-29:** the tail in our file is 59% laundering and not 100% as the authors say. It still gives the answer away by date, so decision 2 stands. See the [report](../data/amlworld-report.md).
+
 ## Rejected
 
 - **Only the trimmed result.** It could not be compared with any published number.

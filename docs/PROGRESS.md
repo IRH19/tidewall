@@ -19,11 +19,7 @@ Phase 2 of 10. Updated 2026-12-29.
 - Ordinary life with ten honest cases that look bad, six scam types and eight mule patterns. Two scam types and two mule patterns occur only in the test period.
 - `just live` plays the same world through the running stack. The answers never reach the API.
 - `just data` builds the data set and fails when a check finds a leak. See the [report](data/simulator-report.md).
-- `just amlworld` downloads HI-Small with your own Kaggle sign-in and reports the label balance per day and both splits.
-
-## Still open in Phase 2
-
-AMLworld has not been downloaded, so its label balance is not measured yet. The steps are in the [data sheet](data/amlworld.md).
+- `just amlworld` downloads HI-Small with your own Kaggle sign-in and reports the label balance per day and both splits. The tail is 59% laundering, not 100% as the publisher says. See the [data sheet](data/amlworld.md).
 
 ## Next: Phase 3, features and decisions
 
