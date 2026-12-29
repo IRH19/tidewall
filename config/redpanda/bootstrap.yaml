@@ -1,0 +1,2 @@
+# Applied when the data volume is first created. Acknowledge a write only once it is on disk.
+write_caching_default: "false"
