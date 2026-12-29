@@ -44,6 +44,14 @@ data *flags:
     uv run python -m ml.dataset {{ flags }}
     uv run python -m ml.report
 
+# Train the scam model and register it as a candidate in data/mlflow
+train *flags:
+    uv run python -m ml.scam {{ flags }}
+
+# Compare the scam model with the rules and write docs/models
+evaluate *flags:
+    uv run python -m ml.evaluate {{ flags }}
+
 # Download IBM AMLworld HI-Small with your own Kaggle sign-in, then check it
 amlworld:
     uv run python -m ml.amlworld
@@ -93,8 +101,10 @@ scan-code:
 
 # Exception, 2026-12-29: a crafted image can crash Pillow's ImageMath. Moderate, no fix yet. Only the
 # offline charts use Pillow, and they open no images. It ends by itself when a fix is out.
+# Exception, 2026-12-29: a crafted model file can make LightGBM write out of bounds. High, no fix yet.
+# `just train` only compares LightGBM on our own data. It never loads a model file and is not served.
 scan-dependencies:
-    uv audit --locked --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
+    uv audit --locked --ignore-until-fixed GHSA-rr9w-vmjp-9cg9 --ignore-until-fixed GHSA-fhjh-xqqj-cjf5
     npm audit --prefix web --audit-level high
 
 # Trivy walks every ignored folder even when told to skip it, so it gets the committed files only

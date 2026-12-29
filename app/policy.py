@@ -17,6 +17,7 @@ from pydantic import (
 
 from app.features import NAMES
 from app.models import Action, Reason
+from app.scam_model import Score
 
 SEVERITY = list(Action)  # from ALLOW to BLOCK
 Points = Annotated[StrictInt, Field(ge=0, le=100)]
@@ -82,12 +83,28 @@ class Degraded(Strict):
     hold_from: Points
 
 
+class ScamModel(Strict):
+    """Which model file decides, and from which probabilities. Without it, the rules decide."""
+
+    version: Annotated[StrictInt, Field(gt=0)]
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    warn_from: Annotated[StrictFloat, Field(gt=0, lt=1)]
+    hold_from: Annotated[StrictFloat, Field(gt=0, lt=1)]
+
+    @model_validator(mode="after")
+    def check(self) -> Self:
+        if self.warn_from > self.hold_from:
+            raise ValueError("a hold needs at least the probability of a warning")
+        return self
+
+
 class Policy(Strict):
     rules: list[Rule]
     warn_from: Points
     hold_from: Points
     degraded: Degraded
     actions: dict[ScamBand, dict[MuleBand, Action]]
+    model: ScamModel | None = None
 
     @model_validator(mode="after")
     def check(self) -> Self:
@@ -105,31 +122,41 @@ class Policy(Strict):
 
 
 class Outcome(NamedTuple):
-    score: int
+    score: int  # points of the rules, kept for comparison when the model decides
     action: Action
     reasons: list[Reason]
 
 
-def decide(policy: Policy, features: dict, mule: MuleBand, degraded: bool) -> Outcome:
-    """The same input always gives the same outcome, so a stored decision can be replayed."""
+def band(value: float, warn_from: float, hold_from: float) -> ScamBand:
+    if value >= hold_from:
+        return ScamBand.HIGH
+    return ScamBand.MEDIUM if value >= warn_from else ScamBand.LOW
+
+
+def decide(
+    policy: Policy, features: dict, mule: MuleBand, degraded: bool, scam: Score | None = None
+) -> Outcome:
+    """The same input always gives the same outcome, so a stored decision can be replayed.
+
+    The model decides when it gave a score, otherwise the points do. Hard rules always count.
+    """
     hits = [rule for rule in policy.rules if all(c.holds(features) for c in rule.when)]
     score = min(100, sum(rule.points for rule in hits))
-    hold_from = policy.hold_from
-    if degraded and features["amount_minor"] >= policy.degraded.large_amount_minor:
-        hold_from = policy.degraded.hold_from
-    band = ScamBand.LOW
-    if score >= policy.warn_from:
-        band = ScamBand.MEDIUM
-    if score >= hold_from:
-        band = ScamBand.HIGH
-    action = max(
-        [policy.actions[band][mule], *(rule.at_least for rule in hits)], key=SEVERITY.index
-    )
-    ordered = sorted(hits, key=lambda rule: -rule.points)
-    reasons = list(dict.fromkeys(rule.reason for rule in ordered))
+    if scam:
+        risk = band(scam.probability, policy.model.warn_from, policy.model.hold_from)
+        hard = [rule.reason for rule in hits if rule.at_least != Action.ALLOW]
+        found = [*hard, *scam.reasons]
+    else:
+        large = features["amount_minor"] >= policy.degraded.large_amount_minor
+        limits = policy.degraded if degraded and large else policy
+        risk = band(score, policy.warn_from, limits.hold_from)
+        found = [rule.reason for rule in sorted(hits, key=lambda rule: -rule.points)]
+    row = policy.actions[risk]
+    action = max([row[mule], *(rule.at_least for rule in hits)], key=SEVERITY.index)
+    reasons = list(dict.fromkeys(found))
     if mule == MuleBand.CONFIRMED:
         reasons.insert(0, Reason.CONFIRMED_MULE)
-    elif policy.actions[band][mule] != policy.actions[band][MuleBand.UNKNOWN]:
+    elif row[mule] != row[MuleBand.UNKNOWN]:
         reasons.insert(0, Reason.RISKY_RECEIVER)
     return Outcome(score, action, reasons)
 

@@ -122,7 +122,7 @@ export interface components {
             reasons: components["schemas"]["Reason"][];
             /**
              * Degraded
-             * @description Decided without the accounts' history, because it was unavailable
+             * @description Decided by the rules only: history or model was unavailable
              */
             degraded: boolean;
         };
@@ -163,7 +163,7 @@ export interface components {
          * Reason
          * @enum {string}
          */
-        Reason: "FIRST_PAYMENT_TO_PAYEE" | "LARGE_AMOUNT" | "ACTIVE_CALL" | "REMOTE_ACCESS" | "MOST_OF_BALANCE" | "UNUSUAL_AMOUNT" | "NAME_MISMATCH" | "LIMIT_RAISED" | "PASTED_ACCOUNT" | "NEW_ACCOUNT" | "MONEY_MOVES_ON" | "RISKY_RECEIVER" | "CONFIRMED_MULE";
+        Reason: "FIRST_PAYMENT_TO_PAYEE" | "LARGE_AMOUNT" | "ACTIVE_CALL" | "REMOTE_ACCESS" | "MOST_OF_BALANCE" | "UNUSUAL_AMOUNT" | "NAME_MISMATCH" | "LIMIT_RAISED" | "PASTED_ACCOUNT" | "NEW_ACCOUNT" | "MONEY_MOVES_ON" | "NEW_DEVICE" | "LONG_ON_SCREEN" | "UNUSUAL_HOUR" | "MANY_PAYMENTS" | "COMBINED_SIGNS" | "RISKY_RECEIVER" | "CONFIRMED_MULE";
         /**
          * Session
          * @description Signals from the customer's device. Simulated in this project.
