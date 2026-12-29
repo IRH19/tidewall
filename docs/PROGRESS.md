@@ -1,6 +1,6 @@
 # Progress
 
-Phase 1 of 10. Updated 2026-12-29.
+Phase 2 of 10. Updated 2026-12-29.
 
 ## Done
 
@@ -14,7 +14,18 @@ Phase 1 of 10. Updated 2026-12-29.
 - Migrations with a tested rollback. API schema and web client types generated from the code and checked for drift.
 - CI also runs the browser tests and scans the images we build.
 
-## Next: Phase 2, simulator and data
+**Phase 2, data.** A seeded simulator, its data set with late labels, leakage checks, a data sheet and a report (ADR 0008).
+
+- Ordinary life with ten honest cases that look bad, six scam types and eight mule patterns. Two scam types and two mule patterns occur only in the test period.
+- `just live` plays the same world through the running stack. The answers never reach the API.
+- `just data` builds the data set and fails when a check finds a leak. See the [report](data/simulator-report.md).
+- `just amlworld` downloads HI-Small with your own Kaggle sign-in and reports the label balance per day and both splits.
+
+## Still open in Phase 2
+
+AMLworld has not been downloaded, so its label balance is not measured yet. The steps are in the [data sheet](data/amlworld.md).
+
+## Next: Phase 3, features and decisions
 
 Not started. Waits for approval.
 
@@ -36,10 +47,9 @@ Not started. Waits for approval.
 
 ## Measured numbers
 
-See [evidence/phase-0](evidence/phase-0) and [evidence/phase-1](evidence/phase-1). Performance targets: not measured yet.
+See the [simulated data report](data/simulator-report.md), [evidence/phase-0](evidence/phase-0), [evidence/phase-1](evidence/phase-1) and [evidence/phase-2](evidence/phase-2). Performance targets: not measured yet.
 
 ## Open questions
 
 - Is 1 GB enough for Redpanda under load? Phase 9 decides.
 - Should third-party images be scanned in CI? They carry findings we cannot fix ourselves. Decide before Phase 9.
-- AMLworld uses the Community Data License Agreement, Sharing, version 1.0. Read the full terms before Phase 2.
