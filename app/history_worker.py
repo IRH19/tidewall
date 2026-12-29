@@ -16,13 +16,13 @@ from app.models import PAYMENTS_SCORED, PaymentScored
 log = logging.getLogger("app.history_worker")
 # What Valkey may have lost in a crash is written again from the decisions of this last while.
 CATCH_UP = "1 hour"
+# One decision by its ID, or all that are younger than an age. The other value is None.
 TRANSFERS = """
     SELECT id, floor(extract(epoch FROM initiated_at) * 1000)::bigint, sender_token, receiver_token,
            amount_minor
     FROM decisions
+    WHERE id = %s::uuid OR created_at > now() - %s::interval
 """
-RECENT = TRANSFERS + "WHERE created_at > now() - %s::interval"
-ONE = TRANSFERS + "WHERE id = %s"
 
 
 def transfer(row: tuple) -> Transfer:
@@ -52,10 +52,10 @@ class Worker:
 
     def rows(self, age: str) -> Iterator[tuple]:
         with self.conn.transaction(), self.conn.cursor(name="transfers") as cur:
-            yield from cur.execute(RECENT, (age,))
+            yield from cur.execute(TRANSFERS, (None, age))
 
     def handle(self, event: PaymentScored) -> None:
-        row = self.conn.execute(ONE, (event.decision_id,)).fetchone()
+        row = self.conn.execute(TRANSFERS, (event.decision_id, None)).fetchone()
         if not row:
             raise LookupError("no such decision")
         history.write(self.store, [transfer(row)])
