@@ -2,7 +2,7 @@
 
 Written by `just data`. Do not edit by hand. What the data is for and how it is made: [data sheet](simulator.md).
 
-- Date and commit: 2026-12-29, `68b6ffa`
+- Date and commit: 2026-12-29, `7f7a3d9`
 - Seed 1, 8,000 people, 180 days, Python 3.13.18, Polars 2.2.0
 - Checks: all passed
 
@@ -151,9 +151,9 @@ Trained on the training period and scored on 105,205 transfers of the test perio
 | --- | ---: | ---: | ---: |
 | Rules of the live policy | 0.109 | 33.0% | 23.1% |
 | Logistic regression, late labels | 0.466 | 55.0% | 50.3% |
-| Boosted trees, late labels | 0.391 | 50.9% | 44.2% |
-| Boosted trees, perfect labels | 0.591 | 73.4% | 61.2% |
+| Boosted trees, late labels | 0.744 | 78.9% | 69.4% |
+| Boosted trees, perfect labels | 0.799 | 82.6% | 78.2% |
 
-These exist to test the data. They are not the product's model, which comes in Phase 4.
+These exist to test the data. The product's model has its own [report](../models/scam-report.md).
 
 Mule accounts: boosted trees on seven simple totals per account reach an average precision of 0.211 over 12,150 accounts of the test period, 220 of them active mules. This one trains on perfect labels.
