@@ -40,7 +40,6 @@ See [evidence/phase-0](evidence/phase-0) and [evidence/phase-1](evidence/phase-1
 
 ## Open questions
 
-- Which licence should the repository have? It is public without one, so nobody else may legally reuse it.
 - Is 1 GB enough for Redpanda under load? Phase 9 decides.
 - Should third-party images be scanned in CI? They carry findings we cannot fix ourselves. Decide before Phase 9.
 - AMLworld uses the Community Data License Agreement, Sharing, version 1.0. Read the full terms before Phase 2.

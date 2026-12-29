@@ -83,3 +83,7 @@ Every port listens on this computer only.
 - Keycloak imports its settings once. After a change to `config/keycloak/realm.json`, run `just reset`.
 - The scoring rules and their weights are placeholders. They have not been tuned or evaluated.
 - Measured on one laptop. The numbers are in [docs/evidence](docs/evidence).
+
+## Licence
+
+The code is under the [MIT License](LICENSE). The two fonts in `config/keycloak-theme` are under the SIL Open Font License 1.1, and their licence files sit next to them.
