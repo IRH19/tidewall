@@ -33,7 +33,7 @@ def table(header: list[str], rows: list[tuple]) -> list[str]:
 
 def show(cell) -> str:
     if isinstance(cell, float):
-        return "none" if np.isnan(cell) else f"{cell:.3f}" if cell < 1 else f"{cell:,.0f}"
+        return "none" if np.isnan(cell) else f"{cell:.3f}" if cell <= 1 else f"{cell:,.0f}"
     return f"{cell:,}" if isinstance(cell, int) else str(cell)
 
 

@@ -140,6 +140,9 @@ class World:
     def later(self, rng: Random, median_hours: float) -> int:
         """A moment after now at which someone acts by hand. Few people do that at night."""
         at = self.engine.now + wait(rng, median_hours)
+        if median_hours >= 12:  # long enough to fall into the daily rhythm again
+            usual = self.day_time(rng, self.day_of(at))
+            return usual if usual > self.engine.now else at
         hour = (at + UTC_OFFSET) % DAY / HOUR
         if hour < 7 and rng.random() < 0.85:
             at += int((7 - hour + rng.uniform(0, 5)) * HOUR)
