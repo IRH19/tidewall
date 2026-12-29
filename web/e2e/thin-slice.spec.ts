@@ -20,14 +20,14 @@ function sendPayment(): { decision_id: string; action: string; trace_id: string 
 test("a payment appears live for a signed-in analyst, as one trace", async ({ page }) => {
   await signIn(page, "analyst");
   await expect(page.getByRole("status")).toHaveText("Live");
-  const rows = page.locator("tbody tr");
-  const before = await rows.count();
+  // The page loads the newest 50 alerts, so follow the newest row instead of counting rows.
+  const row = page.locator("tbody tr").first();
+  const before = (await row.count()) ? await row.textContent() : "";
 
   const payment = sendPayment();
   expect(payment.action).toBe("HOLD");
 
-  await expect(rows).toHaveCount(before + 1);
-  const row = rows.first();
+  await expect(row).not.toHaveText(before!);
   await expect(row).toContainText("Held");
   await expect(row).toContainText("RM");
   await expect(row).toContainText("First payment to this account");
@@ -57,8 +57,9 @@ test("a payment appears live for a signed-in analyst, as one trace", async ({ pa
     );
   }).toPass({ timeout: 30_000 });
 
+  const shown = await row.textContent();
   await page.reload();
-  await expect(rows).toHaveCount(before + 1);
+  await expect(row).toHaveText(shown!);
 });
 
 test("an account without the analyst role is refused", async ({ page }) => {
