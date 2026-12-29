@@ -1,11 +1,12 @@
 "use client";
 
-import { Hand, TriangleAlert } from "lucide-react";
+import { Ban, Hand, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Alert } from "@/lib/api";
 import { formatAmount, formatTime } from "@/lib/format";
 
 const DECISIONS = {
+  BLOCK: { label: "Blocked", Icon: Ban },
   HOLD: { label: "Held", Icon: Hand },
   WARN: { label: "Warned", Icon: TriangleAlert },
   ALLOW: { label: "Allowed", Icon: null },
@@ -16,6 +17,15 @@ const REASONS: Record<Alert["reasons"][number], string> = {
   ACTIVE_CALL: "Customer was on a call",
   FIRST_PAYMENT_TO_PAYEE: "First payment to this account",
   LARGE_AMOUNT: "Large amount",
+  MOST_OF_BALANCE: "Takes at least half of the balance",
+  UNUSUAL_AMOUNT: "Much more than this customer usually sends",
+  NAME_MISMATCH: "Name does not match the account",
+  LIMIT_RAISED: "Transfer limit was raised recently",
+  PASTED_ACCOUNT: "Account number was pasted",
+  NEW_ACCOUNT: "Receiving account is new",
+  MONEY_MOVES_ON: "Money leaves the receiving account quickly",
+  RISKY_RECEIVER: "Receiving account looks like a mule",
+  CONFIRMED_MULE: "Receiving account is a confirmed mule",
 };
 
 export function AlertTable({ alerts, arrivedAfter }: { alerts: Alert[]; arrivedAfter?: number }) {
@@ -63,7 +73,15 @@ export function AlertTable({ alerts, arrivedAfter }: { alerts: Alert[]; arrivedA
                   </span>
                 </span>
               </td>
-              <td>{alert.reasons.map((reason) => `${REASONS[reason]}.`).join(" ")}</td>
+              <td>
+                {alert.reasons.map((reason) => `${REASONS[reason]}.`).join(" ")}
+                {alert.degraded && (
+                  <span className="muted">
+                    {" "}
+                    Decided without account history, which was unavailable.
+                  </span>
+                )}
+              </td>
             </tr>
           );
         })}

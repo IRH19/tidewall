@@ -7,6 +7,8 @@ import random
 import time
 from collections import Counter
 from collections.abc import Iterator
+from dataclasses import asdict
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import httpx
@@ -14,10 +16,11 @@ from opentelemetry import trace
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 
 from app import telemetry
+from app.features import HISTORY_DAYS
 from app.sim.attacks import start_attacks
 from app.sim.engine import Payment
 from app.sim.normal import start_normal_life
-from app.sim.world import World
+from app.sim.world import DAY, World
 
 LIVE_PEOPLE = 400
 # Far more scams than in the data set, so that a short run shows some.
@@ -30,12 +33,26 @@ def account(rng: random.Random) -> str:
 
 def sample(rng: random.Random, risky: bool) -> dict:
     """One payment whose outcome is known, to check that the stack works."""
+    amount = rng.randrange(500_000, 2_000_000) if risky else rng.randrange(500, 20_000)
+    now = datetime.now(UTC)
     return {
         "sender_account": account(rng),
         "receiver_account": account(rng),
-        "amount_minor": rng.randrange(500_000, 2_000_000) if risky else rng.randrange(500, 20_000),
+        "amount_minor": amount,
         "currency": "MYR",
-        "session": {"active_call": risky, "remote_access": risky},
+        "initiated_at": now.isoformat(),
+        "sender_balance_minor": amount * 11 // 10 if risky else amount * 20,
+        "sender_opened_at": (now - timedelta(days=2_000)).isoformat(),
+        "receiver_opened_at": (now - timedelta(days=6 if risky else 1_500)).isoformat(),
+        "session": {
+            "active_call": risky,
+            "remote_access": risky,
+            "new_device": False,
+            "pasted_account": risky,
+            "limit_raised": risky,
+            "name_mismatch": risky,
+            "seconds_on_screen": 240 if risky else 25,
+        },
     }
 
 
@@ -47,17 +64,23 @@ def live(world: World) -> Iterator[Payment]:
     return (payment for payment in world.engine.run() if payment.pay.channel == "app")
 
 
-def request(payment: Payment) -> dict:
+def iso(seconds: int) -> str:
+    return datetime.fromtimestamp(seconds, UTC).isoformat()
+
+
+def request(payment: Payment, shift: int) -> dict:
+    """`shift` is the number of seconds from simulated time to the present."""
     pay = payment.pay
     return {
         "sender_account": pay.sender.id,
         "receiver_account": pay.receiver.id,
         "amount_minor": pay.amount_minor,
         "currency": pay.sender.currency,
-        "session": {
-            "active_call": pay.session.active_call,
-            "remote_access": pay.session.remote_access,
-        },
+        "initiated_at": iso(payment.at + shift),
+        "sender_balance_minor": payment.balance_before,
+        "sender_opened_at": iso(pay.sender.opened_at + shift),
+        "receiver_opened_at": iso(pay.receiver.opened_at + shift),
+        "session": asdict(pay.session),
     }
 
 
@@ -89,6 +112,8 @@ def run_live(client: httpx.Client, seed: int, seconds: float, speed: float) -> N
     world = World(seed, LIVE_PEOPLE)
     began, sign_in_again = time.monotonic(), sign_in(client)
     actions, truths, late = Counter(), Counter(), 0.0
+    # Whole days, so the hours stay right, and early enough that no payment is in the future.
+    shift = int((time.time() - world.start - seconds * speed) // DAY) * DAY
     for payment in live(world):
         due = (payment.at - world.start) / speed
         if due > seconds:
@@ -98,7 +123,7 @@ def run_live(client: httpx.Client, seed: int, seconds: float, speed: float) -> N
         time.sleep(max(0.0, -behind))
         if time.monotonic() > sign_in_again:
             sign_in_again = sign_in(client)
-        actions[send(client, request(payment))["action"]] += 1
+        actions[send(client, request(payment, shift))["action"]] += 1
         truths[payment.pay.truth.kind] += 1
     summary = {"seed": seed, "actions": actions, "truth": truths, "most_seconds_behind": late}
     print(json.dumps(summary, default=str))
@@ -114,6 +139,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.speed <= 0:
         parser.error("--speed must be above 0")
+    if args.live and args.live * args.speed > (HISTORY_DAYS - 1) * DAY:
+        parser.error(f"a live run covers at most {HISTORY_DAYS - 1} simulated days")
 
     telemetry.setup()
     HTTPXClientInstrumentor().instrument()

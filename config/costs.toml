@@ -1,0 +1,15 @@
+# What each outcome costs, for choosing the thresholds. These are planning assumptions, not
+# measurements: nobody has run this on real customers. Amounts are in ringgit.
+sgd_to_myr = 3.2
+
+# Share of scam payments that do not go through after a warning, and after a hold.
+warning_stops = 0.25
+hold_stops = 0.80
+
+# What it costs to interrupt an honest customer: calls, complaints and lost trust.
+honest_warning = 2.0
+honest_hold = 15.0
+
+# Every held payment is reviewed by a person.
+minutes_per_hold = 10
+analyst_per_hour = 40.0

@@ -25,4 +25,4 @@ Offline work lives in `ml/` with its own dependency group. The app image does no
 
 ## Consequence
 
-A full data set takes about a minute to build on one core. Phase 3 replaces the simple columns in `ml/checks.py` with the shared feature module.
+A full data set takes about a minute to build on one core. Since Phase 3 the leakage checks use the shared features ([ADR 0009](0009-shared-features-and-live-history.md)).

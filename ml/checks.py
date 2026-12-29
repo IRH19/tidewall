@@ -11,27 +11,12 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from app.rules import score
-from ml.dataset import SESSION
+from app.features import NAMES
+from ml.features import app_transfers, offline
 
 # These carry no meaning, so they must not predict anything.
 MEANINGLESS = ["sender_digits", "receiver_digits", "order_in_day"]
-# shortcut: a few simple columns for checking the data. Phase 3 builds the real shared features.
-COLUMNS = [
-    "amount_minor",
-    "sender_balance_minor",
-    "share_of_balance",
-    "amount_against_usual",
-    "round_amount",
-    "hour",
-    "first_payment",
-    "receiver_payments_24h",
-    "receiver_age_days",
-    "sender_age_days",
-    "receiver_is_person",
-    "is_sgd",
-    *SESSION,
-]
+COLUMNS = [name for name in NAMES if name != "currency"]
 ALERT_BUDGET = 0.005
 # Above these, a result is a bug in the simulator until proven otherwise.
 MAX_COLUMN_AUC = 0.90
@@ -45,41 +30,18 @@ def load(folder: Path) -> dict[str, pl.DataFrame]:
 
 
 def app_payments(tables: dict[str, pl.DataFrame]) -> pl.DataFrame:
-    """Transfers that customers made in the app, with columns that use only the past."""
-    accounts = tables["visible/accounts"].select("account", "kind", "opened_at")
-    local = pl.col("at").dt.convert_time_zone("Asia/Kuala_Lumpur")
-    amount = pl.col("amount_minor")
-    before = pl.int_range(pl.len()).over("sender")
+    """Transfers that customers made in the app, with the shared features and the answers."""
+    transfers = app_transfers(tables)
+    local_day = pl.col("at").dt.convert_time_zone("Asia/Kuala_Lumpur").dt.date()
     return (
-        tables["visible/payments"]
-        .sort("payment_id")
-        .with_columns(
-            first_payment=pl.int_range(pl.len()).over("sender", "receiver") == 0,
-            amount_against_usual=amount
-            / ((amount.cum_sum().over("sender") - amount) / before).fill_nan(None),
-            receiver_payments_24h=pl.col("payment_id")
-            .is_not_null()
-            .cast(pl.Int64)
-            .rolling_sum_by("at", window_size="24h", closed="left")
-            .over("receiver")
-            .fill_null(0),
-            order_in_day=pl.int_range(pl.len()).over(local.dt.date()) % 97,
+        pl.concat(
+            [transfers.drop(NAMES, strict=False), offline(transfers)], how="horizontal_extend"
         )
-        .filter(pl.col("channel") == "app")
-        .join(accounts, left_on="receiver", right_on="account", how="left")
-        .join(accounts, left_on="sender", right_on="account", how="left", suffix="_sender")
         .with_columns(
-            share_of_balance=amount / pl.col("sender_balance_minor"),
-            round_amount=amount % 1_000 == 0,
-            hour=local.dt.hour() + local.dt.minute() / 60,
-            receiver_age_days=(pl.col("at") - pl.col("opened_at")).dt.total_days(),
-            sender_age_days=(pl.col("at") - pl.col("opened_at_sender")).dt.total_days(),
-            receiver_is_person=pl.col("kind") == "person",
-            is_sgd=pl.col("currency") == "SGD",
             sender_digits=pl.col("sender").str.slice(5).cast(pl.Int64),
             receiver_digits=pl.col("receiver").str.slice(5).cast(pl.Int64),
+            order_in_day=pl.int_range(pl.len()).over(local_day) % 97,
         )
-        .drop("kind", "kind_sender")
         .join(tables["truth/payments"], on="payment_id", how="left")
         .join(tables["visible/reports"], on="payment_id", how="left")
     )
@@ -108,16 +70,6 @@ def luck_limit(rows: pl.DataFrame) -> float:
     return 0.5 + 4 / math.sqrt(12 * receivers)
 
 
-def rule_scores(rows: pl.DataFrame) -> np.ndarray:
-    """The fixed rules of Phase 1, on the same payments."""
-    names = {"first_payment_to_payee": "first_payment"}
-    used = ["remote_access", "active_call", "first_payment_to_payee", "amount_minor"]
-    columns = [rows[names.get(name, name)].to_list() for name in used]
-    return np.array(
-        [score(dict(zip(used, values, strict=True)))[0] for values in zip(*columns, strict=True)]
-    )
-
-
 def compress(values: np.ndarray) -> np.ndarray:
     return np.log1p(np.clip(values, 0, None))
 
@@ -134,7 +86,7 @@ def baselines(rows: pl.DataFrame, split: dict) -> tuple[pl.DataFrame, dict[str, 
         max_iter=150, learning_rate=0.05, early_stopping=False, random_state=0
     )
     scores = {
-        "Fixed rules from Phase 1": rule_scores(test),
+        "Rules of the live policy": test["score"].to_numpy(),
         "Logistic regression, late labels": logistic.fit(compress(x), known).predict_proba(
             compress(x_test)
         )[:, 1],

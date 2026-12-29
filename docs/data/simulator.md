@@ -56,7 +56,7 @@ A model can look good here by relearning our own rules. We work against that:
 - Honest and criminal behaviour overlap in every field. Honest customers also take calls, paste account numbers and empty their accounts.
 - Mules are drawn at random from all customer groups, so no group is a clue.
 - The checks fail if one column alone separates scams, if a meaningless column predicts anything, or if a simple model is too good.
-- The report publishes simple baselines, including the fixed rules of Phase 1.
+- The report publishes simple baselines, including the rules of the live policy. The [policy report](policy-report.md) has its thresholds and costs.
 
 This lowers the risk. It does not remove it, because the same people wrote the attacks and the checks.
 

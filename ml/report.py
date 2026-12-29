@@ -11,9 +11,9 @@ import numpy as np
 import polars as pl
 from sklearn.metrics import average_precision_score
 
-from app.rules import HOLD_FROM, WARN_FROM
+from app.sim.attacks import HELD_OUT_SCAMS
 from app.sim.normal import HARD_NEGATIVES
-from ml import checks
+from ml import checks, policy
 from ml.dataset import FOLDER, commit
 
 matplotlib.use("Agg")
@@ -64,7 +64,7 @@ def chart(name: str, title: str, x_label: str, y_label: str, lines: dict, out: P
 
 
 def draw(rows: pl.DataFrame, out: Path) -> None:
-    honest = rows.filter((pl.col("kind") == "normal") & pl.col("first_payment"))
+    honest = rows.filter((pl.col("kind") == "normal") & pl.col("first_payment_to_payee"))
     scam = rows.filter(pl.col("kind") == "scam")
     groups = {"Honest, new payee": honest, "Scam": scam}
     edges = np.logspace(0, 5.5, 34)
@@ -108,7 +108,99 @@ def draw(rows: pl.DataFrame, out: Path) -> None:
     )
 
 
-def describe(folder: Path, out: Path) -> tuple[str, list[str]]:
+def describe_policy(rows: pl.DataFrame, split: dict, out: Path) -> str:
+    """Writes how the thresholds were chosen, and what the policy does on payments it never saw."""
+    train = rows.filter(pl.col("at") < split["train_end"])
+    known = (train["reported_at"] < split["validation_end"]).fill_null(False).to_numpy()
+    test = rows.filter((pl.col("at") >= split["validation_end"]) & (pl.col("kind") != "mule"))
+    scam = (test["kind"] == "scam").to_numpy()
+    live = policy.POLICY
+    best = policy.cheapest(train, known)
+    options = [
+        ("No interruptions", 101, 101),
+        ("In use", live.warn_from, live.hold_from),
+        ("20 points stricter", live.warn_from - 20, live.hold_from - 20),
+        ("20 points looser", live.warn_from + 20, live.hold_from + 20),
+    ]
+    held_out = test["scenario"].is_in(HELD_OUT_SCAMS).to_numpy()
+    scores = test["score"].to_numpy()
+    steps = range(100, 0, -policy.STEP)
+    stopped = [100 * (scores >= step).mean() for step in steps]
+    chart(
+        "policy-trade-off",
+        "Scams interrupted, by how many payments are interrupted",
+        "Payments warned or held (%)",
+        "Share of scams",
+        {
+            name: (stopped, [(scores[group] >= step).mean() for step in steps])
+            for name, group in (("Known scams", scam & ~held_out), ("Held-out scams", held_out))
+        },
+        out,
+        xlim=(0, 15),
+        ylim=(0, 1),
+    )
+
+    def costs(rows: pl.DataFrame, scam: np.ndarray) -> list[str]:
+        measured = [(name, policy.cost(rows, scam, w, h)) for name, w, h in options]
+        return table(
+            ["Thresholds", "Warn, hold from", "Total cost, RM", "Lost to scams", "Friction"]
+            + ["Analysts", "Payments warned", "Held", "Scams warned or held", "Scams held"],
+            [
+                (name, "none" if c.warn_from > 100 else f"{c.warn_from}, {c.hold_from}")
+                + tuple(round(float(v)) for v in (c.total, c.lost, c.friction, c.analysts))
+                + tuple(percent(v) for v in (c.warned, c.held, c.scams_stopped, c.scams_held))
+                for name, c in measured
+            ],
+        )
+
+    return "\n".join(
+        [
+            "# Decision policy: report",
+            "",
+            "Written by `just data`. Do not edit by hand. The policy is"
+            f" `migrations/policies/{policy.POLICY_VERSION}.json`, and the costs are planning"
+            " assumptions in `config/costs.toml`, not measurements.",
+            "",
+            f"- Date and commit: {datetime.now(UTC):%Y-%m-%d}, `{commit()}`",
+            f"- Cheapest thresholds on the training period: warn from {best.warn_from}, hold from"
+            f" {best.hold_from}. In use: {live.warn_from} and {live.hold_from}",
+            "",
+            "## Rules",
+            "",
+            f"On {len(train):,} transfers of the training period. A scam here is one that a"
+            f" customer had reported by the end of the validation period: {known.sum():,}. The"
+            " fitted weight is a logistic regression coefficient times 20. The points in use are"
+            " rounded by hand from an earlier fit.",
+            *table(
+                ["Reason", "Conditions", "Points", "Applies to", "Of those, scams", "Fitted"],
+                [
+                    (
+                        rule.reason.value,
+                        " and ".join(f"`{c.feature}` {c.op} {c.value}" for c in rule.when),
+                        str(rule.points) if rule.points else f"at least {rule.at_least}",
+                        hits,
+                        percent(rate),
+                        f"{weight:.0f}" if rule.points else "hard rule",
+                    )
+                    for rule, hits, rate, weight in policy.rule_strength(train, known)
+                ],
+            ),
+            "## Costs on the training period",
+            "",
+            "This is what the thresholds were chosen on. The two shifted rows show the trade-off.",
+            *costs(train, known),
+            "## Costs on the test period",
+            "",
+            f"{len(test):,} transfers that nothing was chosen on, with the true answers:"
+            f" {scam.sum():,} scams. More scams are visible here than a bank would know about.",
+            *costs(test, scam),
+            "![Scams interrupted, by how many payments are interrupted](policy-trade-off.png)",
+            "",
+        ]
+    )
+
+
+def describe(folder: Path, out: Path) -> tuple[dict[str, str], list[str]]:
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     tables = checks.load(folder)
     split = {k: datetime.fromisoformat(v) for k, v in manifest["split"].items()}
@@ -124,7 +216,7 @@ def describe(folder: Path, out: Path) -> tuple[str, list[str]]:
         .join(tables["truth/payments"], on="payment_id")
         .with_columns(part=part.otherwise(pl.lit("test")))
     )
-    rows = rows.with_columns(rule=pl.Series(checks.rule_scores(rows)))
+    rows = policy.with_decisions(rows)
     is_scam = pl.col("kind") == "scam"
 
     parts = everything.group_by("part", maintain_order=True).agg(
@@ -155,7 +247,7 @@ def describe(folder: Path, out: Path) -> tuple[str, list[str]]:
             MAJOR.quantile(0.95).alias("high"),
             pl.col("share_of_balance").median(),
             pl.col("active_call").mean(),
-            pl.col("first_payment").mean(),
+            pl.col("first_payment_to_payee").mean(),
         )
         .sort("kind", "scenario")
     )
@@ -165,8 +257,8 @@ def describe(folder: Path, out: Path) -> tuple[str, list[str]]:
         .agg(pl.len(), (pl.col("channel") == "app").sum().alias("app"))
         .join(
             rows.group_by("scenario").agg(
-                (pl.col("rule") >= WARN_FROM).mean().alias("stopped"),
-                (pl.col("rule") >= HOLD_FROM).mean().alias("held"),
+                (pl.col("action") != "ALLOW").mean().alias("stopped"),
+                (pl.col("action") == "HOLD").mean().alias("held"),
             ),
             on="scenario",
             how="left",
@@ -236,8 +328,8 @@ def describe(folder: Path, out: Path) -> tuple[str, list[str]]:
         ),
         "## Honest cases that look like attacks",
         "",
-        "The last two columns show how often the four fixed rules of Phase 1 would warn about or"
-        " hold these payments, or only hold them. Payments that do not start in the app get no"
+        "The last two columns show how often the live policy would warn about or hold"
+        " these payments, or only hold them. Payments that do not start in the app get no"
         " score.",
         *table(
             ["Case", "Payments", "In the app", "Warned or held", "Held"],
@@ -301,7 +393,11 @@ def describe(folder: Path, out: Path) -> tuple[str, list[str]]:
         f" test period, {mule['mules']:,} of them active mules. This one trains on perfect labels.",
         "",
     ]
-    return "\n".join(text), problems
+    reports = {
+        "simulator-report.md": "\n".join(text),
+        "policy-report.md": describe_policy(rows, split, out),
+    }
+    return reports, problems
 
 
 def main() -> None:
@@ -309,9 +405,10 @@ def main() -> None:
     parser.add_argument("--data", type=Path, default=FOLDER)
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args()
-    text, problems = describe(args.data, args.out)
-    (args.out / "simulator-report.md").write_text(text, encoding="utf-8", newline="\n")
-    print(f"Written to {args.out / 'simulator-report.md'}")
+    reports, problems = describe(args.data, args.out)
+    for name, text in reports.items():
+        (args.out / name).write_text(text, encoding="utf-8", newline="\n")
+        print(f"Written to {args.out / name}")
     if problems:
         sys.exit("Data checks failed: " + "; ".join(problems))
     print("All data checks passed")

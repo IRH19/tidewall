@@ -1,4 +1,4 @@
-"""Real PostgreSQL and Redpanda for the integration tests, at the versions in compose.yaml."""
+"""Real PostgreSQL, Valkey and Redpanda for the tests, at the versions in compose.yaml."""
 
 import os
 import re
@@ -14,6 +14,8 @@ from alembic.config import Config
 from cryptography.hazmat.primitives.asymmetric import rsa
 from testcontainers.community.kafka import RedpandaContainer
 from testcontainers.community.postgres import PostgresContainer
+from testcontainers.core.container import DockerContainer
+from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
 ROOT = Path(__file__).parents[1]
 ISSUER = "http://issuer.test/realms/app"
@@ -61,7 +63,7 @@ def service_db(postgres):
 @pytest.fixture
 def db(service_db):
     with psycopg.connect(f"{service_db} dbname=app", autocommit=True) as owner:
-        owner.execute("TRUNCATE alerts, outbox, decisions RESTART IDENTITY")
+        owner.execute("TRUNCATE alerts, outbox, decisions, mule_risks RESTART IDENTITY")
         yield owner
 
 
@@ -94,14 +96,37 @@ def token(signing_key, monkeypatch):
     return make
 
 
+@pytest.fixture(scope="session")
+def valkey_server():
+    box = DockerContainer(image("valkey/valkey")).with_exposed_ports(6379)
+    with box.waiting_for(LogMessageWaitStrategy("Ready to accept connections")):
+        os.environ["VALKEY_HOST"] = box.get_container_host_ip()
+        os.environ["VALKEY_PORT"] = str(box.get_exposed_port(6379))
+        yield box
+
+
 @pytest.fixture
-def client(db, token):
+def store(valkey_server):
+    """An empty history that is ready for use."""
+    from app import history
+
+    connection = history.connect(timeout=5)
+    connection.flushall()
+    connection.set(history.READY, 1)
+    return connection
+
+
+@pytest.fixture
+def client(db, token, store):
     from fastapi.testclient import TestClient
 
     from app import api
 
     # A closed pool cannot be opened again, so each test gets a new one.
     api.pool = type(api.pool)(open=False, min_size=1, max_size=10, timeout=2)
+    api.reader = api.Reader()
+    # The real time limit of 50 ms would only make a busy test machine fail.
+    api.reader.client = store
     with TestClient(api.app) as test_client:
         yield test_client
 
@@ -110,4 +135,5 @@ def client(db, token):
 def redpanda():
     with RedpandaContainer(image("redpandadata/redpanda")) as box:
         os.environ["KAFKA_BROKERS"] = box.get_bootstrap_server()
+        os.environ["SCHEMA_REGISTRY_URL"] = box.get_schema_registry_address()
         yield box

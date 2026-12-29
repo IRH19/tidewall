@@ -12,16 +12,12 @@ from confluent_kafka import KafkaException, Producer
 from opentelemetry.trace import SpanKind
 from psycopg.rows import dict_row
 
-from app import kafka, telemetry
+from app import kafka, schemas, telemetry
+from app.consumer import make_producer
 from app.models import PAYMENTS_SCORED
 
 log = logging.getLogger("app.relay")
 POLL_SECONDS = 0.2
-
-
-def make_producer() -> Producer:
-    # Messages give up before flush does, so a failed batch never lingers in the producer.
-    return Producer(kafka.config(**{"enable.idempotence": True, "message.timeout.ms": 8000}))
 
 
 def publish_batch(conn: psycopg.Connection, producer: Producer) -> int:
@@ -61,6 +57,7 @@ def main() -> None:
     telemetry.setup()
     kafka.exit_on_stop()
     kafka.ensure_topic(PAYMENTS_SCORED)
+    schemas.register(PAYMENTS_SCORED, schemas.versions(PAYMENTS_SCORED))
     producer = make_producer()
     with psycopg.connect(autocommit=True) as conn:
         while True:

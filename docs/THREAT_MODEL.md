@@ -1,6 +1,6 @@
 # Threat model
 
-Draft, 2026-12-29, updated after Phase 2. Covers the planned system. Complete it before Phase 3 and update it in Phase 9. "Planned" means not built yet.
+Version 1, 2026-12-29, reviewed with Phase 3. Covers the planned system. Update it in Phase 9. "Planned" means not built yet.
 
 ## What we protect
 
@@ -33,15 +33,16 @@ Scammers who can send payments, mule account holders, a dishonest or careless em
 | T3 | Tampering | False reports poison the training labels | Reports kept apart from the truth, each with its arrival date. Drift alerts, no automatic retraining | 2, 4, 8 | Partly |
 | T4 | Tampering | A payment reference carries instructions for the language model | Delimit and shorten input, check output against facts, model has no tools | 7 | Planned |
 | T5 | Tampering | A dependency or image is replaced | Lockfile, digests, scans in CI | 0 | In place |
-| T6 | Tampering | A rule field runs code | Rules are data with a fixed set of operators | 3 | Planned |
+| T6 | Tampering | A rule field runs code | Rules are data with three operators, and a policy with anything else is refused. The service role cannot write policies | 3 | In place |
+| T7 | Tampering | Someone who can write to Valkey changes the history behind a decision | Password, local port only. The decision keeps the values it used, and PostgreSQL can rebuild the history | 3 | Partly |
 | R1 | Repudiation | An analyst denies restricting an account | Actor, reason and time in the audit log | 8 | Planned |
-| I1 | Information | Account numbers leak through logs, traces or Kafka keys | Account numbers stored as keyed hashes plus the last 4 digits. Log test in Phase 3 | 1, 3 | Partly |
+| I1 | Information | Account numbers leak through logs, traces or Kafka keys | Account numbers stored as keyed hashes plus the last 4 digits. A test searches logs, traces and events for them | 1, 3 | In place |
 | I2 | Information | A customer learns the detection logic from a warning | Fixed warning texts, no scores or thresholds in customer responses | 7 | Planned |
-| I3 | Information | An attacker probes the model with many small payments | Rate limits, coarse responses, alert on probing patterns | 3, 9 | Planned |
+| I3 | Information | An attacker probes the model with many small payments | Rate limit per client, no score in the response. Alert on probing patterns in Phase 9 | 3, 9 | Partly |
 | I4 | Information | Keycloak's database user reads payment data | Own role and database, no connect right on `app` | 0 | In place |
 | I5 | Information | Passwords reach git | Random local `.env`, ignored by git, Gitleaks in CI | 0 | In place |
-| D1 | Denial | A flood of requests stops scoring | Rate limits, request size limits, connection limits | 3 | Planned |
-| D2 | Denial | One dependency fails and stops payments | Degraded modes, each with a test | 3 | Planned |
+| D1 | Denial | A flood of requests stops scoring | 1,000 payments per second per client, 16 KB per request, 200 connections | 3 | In place |
+| D2 | Denial | One dependency fails and stops payments | Degraded modes, each with a test. The model is added in Phase 4 | 3, 4 | Partly |
 | D3 | Denial | One container uses all the memory | Memory limit on every container, checked by a test | 0 | In place |
 | E1 | Elevation | An analyst calls a manager's route directly | Role check on every API route, with a test that finds unprotected routes | 1 | In place |
 | E2 | Elevation | Someone approves their own change | Maker-checker enforced on the server and in the database | 8 | Planned |
@@ -50,7 +51,9 @@ Scammers who can send payments, mule account holders, a dishonest or careless em
 ## Accepted for now
 
 - A signed-out access token still works on the API until it expires, at most 5 minutes. The browser never holds that token.
-- A caller can make the API refetch Keycloak's signing keys by sending tokens with unknown key IDs. The API is reachable only inside the container network, and rate limits arrive in Phase 3.
+- A caller can make the API refetch Keycloak's signing keys by sending tokens with unknown key IDs. The API is reachable only inside the container network, and the rate limit does not cover requests without a valid token.
+- The rate limit is counted in Valkey. While Valkey is down, only the size and connection limits work.
+- The dead letter topic keeps bad events as they came. Our own events hold no account numbers.
 - The service role can insert decisions and alerts but cannot change or delete them. The hash chain that proves it arrives in Phase 8.
 
 ## Accepted for local use only

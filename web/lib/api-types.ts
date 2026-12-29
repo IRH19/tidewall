@@ -66,7 +66,7 @@ export interface components {
          * Action
          * @enum {string}
          */
-        Action: "ALLOW" | "WARN" | "HOLD";
+        Action: "ALLOW" | "WARN" | "HOLD" | "BLOCK";
         /** Alert */
         Alert: {
             /** Seq */
@@ -89,6 +89,8 @@ export interface components {
             action: components["schemas"]["Action"];
             /** Reasons */
             reasons: components["schemas"]["Reason"][];
+            /** Degraded */
+            degraded: boolean;
             /** Amount Minor */
             amount_minor: number;
             /** Currency */
@@ -118,6 +120,11 @@ export interface components {
             action: components["schemas"]["Action"];
             /** Reasons */
             reasons: components["schemas"]["Reason"][];
+            /**
+             * Degraded
+             * @description Decided without the accounts' history, because it was unavailable
+             */
+            degraded: boolean;
         };
         /** PaymentRequest */
         PaymentRequest: {
@@ -135,13 +142,28 @@ export interface components {
              * @enum {string}
              */
             currency: "MYR" | "SGD";
+            /**
+             * Initiated At
+             * Format: date-time
+             * @description When the customer sent it. At most 30 days ago
+             */
+            initiated_at: string;
+            /** Sender Balance Minor */
+            sender_balance_minor: number;
+            /** Sender Opened At */
+            sender_opened_at?: string | null;
+            /**
+             * Receiver Opened At
+             * @description Leave out when the bank does not know it
+             */
+            receiver_opened_at?: string | null;
             session: components["schemas"]["Session"];
         };
         /**
          * Reason
          * @enum {string}
          */
-        Reason: "FIRST_PAYMENT_TO_PAYEE" | "LARGE_AMOUNT" | "ACTIVE_CALL" | "REMOTE_ACCESS";
+        Reason: "FIRST_PAYMENT_TO_PAYEE" | "LARGE_AMOUNT" | "ACTIVE_CALL" | "REMOTE_ACCESS" | "MOST_OF_BALANCE" | "UNUSUAL_AMOUNT" | "NAME_MISMATCH" | "LIMIT_RAISED" | "PASTED_ACCOUNT" | "NEW_ACCOUNT" | "MONEY_MOVES_ON" | "RISKY_RECEIVER" | "CONFIRMED_MULE";
         /**
          * Session
          * @description Signals from the customer's device. Simulated in this project.
@@ -151,6 +173,22 @@ export interface components {
             active_call: boolean;
             /** Remote Access */
             remote_access: boolean;
+            /** New Device */
+            new_device: boolean;
+            /** Pasted Account */
+            pasted_account: boolean;
+            /**
+             * Limit Raised
+             * @description In the days before the payment
+             */
+            limit_raised: boolean;
+            /**
+             * Name Mismatch
+             * @description The typed name is not the holder's
+             */
+            name_mismatch: boolean;
+            /** Seconds On Screen */
+            seconds_on_screen: number;
         };
     };
     responses: never;
@@ -248,8 +286,50 @@ export interface operations {
                     };
                 };
             };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail?: string | null;
+                    };
+                };
+            };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": {
+                        /**
+                         * Type
+                         * @default about:blank
+                         */
+                        type: string;
+                        /** Title */
+                        title: string;
+                        /** Status */
+                        status: number;
+                        /** Detail */
+                        detail?: string | null;
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
