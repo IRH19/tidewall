@@ -11,8 +11,8 @@ from setup_env import NAMES
 
 ROOT = Path(__file__).parents[1]
 MIB = 2**20
-# Agreed limits for parts that later phases add: more workers and the load tester.
-RESERVED_MIB = 256 + 256
+# Agreed limit for a part that a later phase adds: the load tester.
+RESERVED_MIB = 256
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +37,7 @@ def test_nothing_is_reachable_from_the_network(services):
 
 def test_images_are_pinned_by_version_and_digest(services):
     ours = {name for name, service in services.items() if service["image"].startswith("tidewall-")}
-    assert ours == {"migrate", "api", "relay", "alert-worker", "simulator", "web"}
+    assert ours == {"migrate", "api", "relay", "alert-worker", "history-worker", "simulator", "web"}
     images = {name: s["image"] for name, s in services.items() if name not in ours}
     for path in ("Dockerfile", "web/Dockerfile"):
         lines = re.findall(r"^FROM (\S+)", (ROOT / path).read_text(encoding="utf-8"), re.MULTILINE)
@@ -51,7 +51,14 @@ def test_profiles(services):
         profile: {n for n, s in services.items() if profile in s["profiles"]}
         for profile in ("core", "full", "obs", "tools")
     }
-    apps = {"migrate", "api", "relay", "alert-worker", "web"}
+    apps = {"migrate", "api", "relay", "alert-worker", "history-worker", "web"}
     assert members["core"] == {"postgres", "valkey", "redpanda", "keycloak"} | apps
     assert members["full"] == members["core"] | members["obs"] | {"neo4j"}
     assert set(services) == members["full"] | members["tools"]
+
+
+def test_scoring_does_not_depend_on_the_graph_or_the_queue(services):
+    """Neo4j or Redpanda may be down, and payments are still decided."""
+    api = services["api"]
+    assert set(api["depends_on"]) == {"migrate"}
+    assert not [name for name in api["environment"] if "NEO4J" in name]

@@ -20,7 +20,10 @@ x-app-env: &app-env
   PGDATABASE: app
   PGUSER: service
   PGPASSWORD: ${SERVICE_DB_PASSWORD:?run just setup first}
+  VALKEY_HOST: valkey
+  VALKEY_PASSWORD: ${VALKEY_PASSWORD:?run just setup first}
   KAFKA_BROKERS: redpanda:9092
+  SCHEMA_REGISTRY_URL: http://redpanda:8081
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
   # `just up full` turns tracing on. In core there is no collector to send traces to.
   OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
@@ -71,7 +74,7 @@ services:
     command:
       - sh
       - -c
-      - exec valkey-server --requirepass "$$VALKEY_PASSWORD" --maxmemory 256mb --maxmemory-policy noeviction
+      - exec valkey-server --requirepass "$$VALKEY_PASSWORD" --maxmemory 256mb --maxmemory-policy noeviction --appendonly yes
     ports: ["127.0.0.1:16379:6379"]
     volumes: ["valkey:/data"]
     healthcheck:
@@ -188,6 +191,11 @@ services:
     <<: *worker
     command: [python, -m, app.alert_worker]
     environment: { <<: *app-env, OTEL_SERVICE_NAME: alert-worker }
+
+  history-worker:
+    <<: *worker
+    command: [python, -m, app.history_worker]
+    environment: { <<: *app-env, OTEL_SERVICE_NAME: history-worker }
 
   # Run on demand by `just seed`.
   simulator:

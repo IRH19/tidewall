@@ -35,6 +35,10 @@ live seconds="120" *flags: (_live (if `docker ps --quiet --filter label=com.dock
 _live $OTEL_SDK_DISABLED seconds flags:
     @docker compose run --rm --no-deps simulator python -m app.simulator --live {{ seconds }} {{ flags }}
 
+# Send events that a worker could not process back to it, after the cause was fixed
+replay:
+    @docker compose exec alert-worker python -m app.replay
+
 # Build the simulated data set in data/simulated, then check it and write docs/data
 data *flags:
     uv run python -m ml.dataset {{ flags }}

@@ -1,0 +1,42 @@
+{
+  "$defs": {
+    "Action": {
+      "enum": [
+        "ALLOW",
+        "WARN",
+        "HOLD"
+      ],
+      "title": "Action",
+      "type": "string"
+    }
+  },
+  "description": "Event on the payments.scored topic.",
+  "properties": {
+    "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "event_id": {
+      "format": "uuid",
+      "title": "Event Id",
+      "type": "string"
+    },
+    "decision_id": {
+      "format": "uuid",
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "action": {
+      "$ref": "#/$defs/Action"
+    }
+  },
+  "required": [
+    "event_id",
+    "decision_id",
+    "action"
+  ],
+  "title": "PaymentScored",
+  "type": "object"
+}
